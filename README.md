@@ -1,120 +1,74 @@
-# Slipstream Viewer
+# Slipstream — Dog Edition
 
-<img src="indra/newview/icons/slipstream/png/slipstream-icon-128.png" width="96" alt="Slipstream">
+<img src="indra/newview/icons/slipstream/png/slipstream-icon-128.png" width="84" alt="Slipstream">
 
-A third-party viewer for Second Life, built around a **GPU-driven Vulkan renderer**. Slipstream began
-as a fork of Alchemy Viewer (itself built on Linden Lab's viewer) and is now developed independently:
-the render pipeline has been rewritten from scratch, and features from other open source viewers,
-plus our own, are folded in.
+My personal fork of [Slipstream Viewer](https://git.slipstreamviewer.org/sky_line/Slipstream), the GPU-driven Vulkan Second Life viewer.
 
-> This software is not provided or supported by Linden Lab, the makers of Second Life.
+I didn't set out to maintain a viewer fork. I just kept fixing little things that bugged me in-world — Bluetooth headphones dropping into muddy phone-call mode, parcel music not auto-playing unless MOAP spam also auto-played on every shop sign, my selection beam leaking to other avatars even when turned off, mesh LODs failing to auto-fill, 15 years of unorganized inventory folders — until every Jetstream update turned into a half-hour chore of re-applying patches and editing XML files by hand.
 
-> **Status:** beta. Linux x86_64 and Windows x64. Please report problems on the
-> [issue tracker](https://git.slipstreamviewer.org/sky_line/Slipstream/issues).
+So here it is all in one place, set up so updating to a new Jetstream build takes about fifteen seconds.
 
-- Website and downloads: <https://slipstreamviewer.org>
-- Help wiki: <https://slipstreamviewer.org/wiki/>
-- Privacy policy: <https://slipstreamviewer.org/privacy.html> (we collect no data)
+> Upstream credit belongs completely to the Slipstream contributors for writing a legitimately modern Vulkan / ray-traced viewer from scratch. If you want stock Slipstream, grab it from [slipstreamviewer.org](https://slipstreamviewer.org). Nothing here is affiliated with Linden Lab or upstream Slipstream.
 
-## Why
+---
 
-Second Life viewers traditionally render the way they did in 2007: the CPU walks the scene every
-frame, binds state and issues draw calls one face at a time. In busy places (clubs, crowds, mainland)
-the CPU becomes the bottleneck long before the GPU does. Slipstream moves that work onto the GPU.
+## What's different in Dog Edition
 
-On an RTX 5090, a busy scene that runs around **24 FPS** in a conventional GL-based viewer runs around
-**90 FPS** here; quieter scenes hit the monitor's refresh rate. Numbers vary a lot by scene and
-hardware; these are indicative, not a benchmark.
+Every change here solves a concrete annoyance I actually ran into:
 
-## The render engine
+- **Bluetooth headphones stay in stereo (`llwebrtc.dll` patch):** WebRTC on Windows loves opening your headset in `AudioCategory_Communications` (16 kHz mono HFP mode, which sounds like a tin can over VOIP). A tiny two-byte patch flips it to `AudioCategory_Media` so music, world audio, and headset playback stay crisp.
+- **Parcel music auto-plays; prim media waits for a click:** You can leave parcel radio streams auto-playing when you hop parcels while forcing Media on a Prim (MOAP) boards to stay silent until you click them yourself. Both checkboxes sit right under Preferences -> Sound & Media.
+- **No more selection beam leaks:** In stock Slipstream 1.6/1.7, unchecking *Let others see my selection beam* stopped `BEAM`, `POINT`, and `SPHERE` packets, yet still let `SPIRAL`, `EDIT`, and `POINTAT` packets slip through so people nearby still saw you pointing at things you clicked. Now turning off `SendSelectionBeam` actually keeps it local.
+- **Inventory Organizer + Disk Exporter:** Right-click any folder for **Organize...** (bulk category cleanup or pasteable `MKDIR` / `MOVE` / `TRASH` scripts) or **Export Folder to Disk...** for full-perm items in My Inventory and the Governor Linden Library (converts J2K textures cleanly to PNG, dumps scripts/notecards, writes a CSV manifest).
+- **Offline Inventory Sorter app (`tools/inventory-sorter/`):** Browser-based sorter (no server, runs locally from disk) with sticky Pinned Folders that generates exact `Scripted Input` commands you can paste straight into the viewer.
+- **Live IM / Chat Translator + Lang Match:** Plug in your Gemini API key once in an IM window and toggle **Translate: On/Off**. Flip **Lang Match: On** right beside it and your replies automatically match whatever language the other person just typed to you in that specific IM.
+- **Unread Friend IM Glow:** Unread IMs from people on your friends list pulse in warm amber-gold both on the Conversations toolbar button and on their row so you actually spot them in a crowded chat stack.
+- **Mesh Uploader Companion LOD Auto-Fill:** Pick your `_HIGH` file and let it fill `_MED`, `_LOW`, `_LOWEST`, `_PHYS`, or `LOD0`-`LOD3` across `.glb`, `.gltf`, `.dae`, and `.fbx` without fighting naming quirks.
+- **One-Click `Max DLSS` Toggle:** One checkbox in Quick Prefs and Advanced Graphics cranks up RT GI (ReSTIR), RT Reflections, Full-Res RTAO, RT Mirrors, Ray Reconstruction, BC7 textures, and `-0.75` mip bias — and unchecking it restores every previous value instead of leaving your settings trashed.
+- **`[N-O]` Fishing Spy (`Auto-Fish`):** Watches local chat for `[N-O]` rod messages and sends `Ctrl+N` / `Ctrl+X` cleanly via SDL events. Toggleable from the toolbar fish icon, World menu, or Quick Prefs.
+- **Saner background defaults:** `BackgroundFPSLimit` bumped from `25` to `60`, plus relaxed media plugin concurrency defaults so multiple web panels don't choke each other.
 
-The Vulkan renderer owns the scene on the GPU. The CPU's per-frame job shrinks to streaming *changes*
-and dispatching a handful of compute and indirect draws.
+For walkthroughs and screenshots/locations in the UI, read [FEATURES.md](FEATURES.md).
 
-- **Persistent GPU scene.** Every visible face lives in a persistent instance buffer (transform,
-  material, bounds, flags) and a shared vertex/index buffer. Objects are uploaded when they change,
-  not every frame.
-- **Bindless materials and textures.** One large descriptor table holds every resident texture, and
-  materials index into it. There are no per-draw binds.
-- **Compute culling + multi-draw indirect.** A compute pass does frustum culling, LOD
-  selection and bucket sorting (opaque, alpha-mask, alpha-blend, rigged, …) and writes indirect draw
-  commands. The whole world draws in a few `vkCmdDrawIndexedIndirectCount` calls.
-- **Depth pre-pass.** A depth-only pass over the same indirect draws, then the lit pass with
-  depth-equal tests, so every pixel is shaded exactly once.
-- **Clustered local lighting.** Point lights and projectors are culled into screen-space clusters.
-- **GPU skinning and animation.** Skin palettes and other avatars' animation are evaluated on the GPU,
-  with a pre-skin compute pass feeding the rigged draws. Flexible prims are skinned on the GPU too.
-- **Streaming that follows visibility.** Texture residency and quality follow what the GPU culler
-  actually sees, with async uploads, a staging ring and a VRAM budget.
-- **Modern post-processing.** HDR with seven tone mappers, bloom, SSR, reflection probes, planar
-  mirrors, SSAO / GTAO ambient occlusion, depth of field, and FXAA / SMAA / TAA with temporal upscaling.
+---
 
-The legacy OpenGL pipeline has been removed.
+## How this repo handles updates
 
-## Highlights
+Because Slipstream cross-compiles the main Windows binary (`SlipstreamViewer.exe`) on Linux via `clang-cl` + `xwin`, recompiling the entire viewer locally on Windows every time a Jetstream build drops isn't practical.
 
-- **Hardware ray tracing (RTX 20-series / RX 6000 and newer):** ray-traced sun, moon and projector
-  shadows with adjustable softness. They're exact, don't leak through walls, and keep up with moving
-  stage lights.
-- **Shadow maps done properly:** cascaded sun shadows with Gaussian or contact-hardening (PCSS)
-  filtering, and a large, cached projector-shadow budget.
-- **Photo Studio**: colour grading, curves, scopes, tone mapping, depth of field, sky
-  effects.
-- **Third-person shooter camera** (Preferences → Move & View), pie menus, live font switching with
-  **Add Font…**, sim-wide @mentions, snapshot presets up to 10240 × 4320, and **Import from Another
-  Viewer** for your old settings.
+Instead, Dog Edition works two ways cleanly side by side:
 
-See the [features page](https://slipstreamviewer.org/wiki/features/) for the full list.
+1. **All viewer source changes live on `main`:** The native C++ fixes (`indra/newview/llhudmanager.cpp`, `llviewermedia.cpp`, `llviewerparcelmgr.cpp`, `llpanelnearbymedia.cpp`, `llmodelpreview.cpp`), XUI layouts, icons, and defaults are real commits rebased on top of upstream snapshots. If you build Slipstream from source on Linux, everything is baked straight into the binary.
+2. **Instant Windows patching via `Update-Slipstream.bat`:** Every runtime feature (`contrib/ngxshim`) lives in the standalone `slipstream_ngx.dll` shim alongside DLSS 4.5 + Frame Generation. Double-clicking **`Update-Slipstream.bat`** downloads the newest official Jetstream installer, runs it, merges all XUI/settings edits, patches `llwebrtc.dll`, checks `SlipstreamViewer.exe` signatures with `tools/resolve_viewer_symbols.py`, rebuilds `slipstream_ngx.dll` if needed, and verifies every hook byte-for-byte.
 
-## Requirements
+Read [UPDATING.md](UPDATING.md) when the next Jetstream update hits.
 
-- **Linux:** x86_64, glibc 2.38 or newer, an x86-64-v2 CPU.
-- **Windows:** Windows 10 or 11, x64.
-- **GPU:** a Vulkan 1.3 driver: NVIDIA GTX 750 / 900 series or newer, AMD RX 400 series or newer
-  (any GCN Radeon on Linux), or Intel HD/UHD 500 / 600 series or newer.
-- Ray-traced features need `VK_KHR_ray_query` (NVIDIA RTX 20-series+, AMD RX 6000+). Without it,
-  everything else still works.
+---
 
-## Download
+## Quick start (Windows)
 
-Builds are published on the [website](https://slipstreamviewer.org/#download) and as
-[releases](https://git.slipstreamviewer.org/sky_line/Slipstream/releases), each with a SHA-256
-checksum.
+Requirements if rebuilding the optional DLSS + runtime hooks DLL yourself:
+- Windows 10/11 x64 + official Slipstream installed in `%LOCALAPPDATA%\Programs\Slipstream`
+- Python 3.10+ on `PATH`
+- Only needed if rebuilding `slipstream_ngx.dll`: Visual Studio 2022/2026 (C++ desktop workload), Vulkan SDK, and your own clone of [NVIDIA/DLSS](https://github.com/NVIDIA/DLSS)
 
-- **Windows:** run `Slipstream_<version>_Setup.exe` (per-user install, no admin prompt), or unzip
-  `Slipstream_<version>_win64.zip` and run `SlipstreamViewer.exe`.
-- **Linux:** unpack `Slipstream_<version>_x86_64.tar.xz` and run `./slipstream`.
+Run from a checkout of this repo:
 
-## Building
-
-Slipstream builds on Linux; the Windows version is cross-compiled from Linux with clang-cl and xwin.
-
-```sh
-make            # venv + dependencies + configure + build + package
-make run        # launch the packaged viewer
-make windows    # cross-build the Windows x64 package
-make help       # every target and override
+```bat
+Update-Slipstream.bat
 ```
 
-The first build downloads about 1 GB of prebuilt third-party libraries. Package lists and the
-Windows toolchain setup are on the wiki's
-[building page](https://slipstreamviewer.org/wiki/building/).
+Or to just re-apply all Dog Edition tweaks to your already-installed Slipstream without checking for a new setup download:
 
-## Credits and license
+```bat
+python tools\update_slipstream.py --apply-only --rebuild-dll
+```
 
-Slipstream is built on [Linden Lab's Second Life viewer](https://github.com/secondlife/viewer) and
-the work of the [Alchemy Viewer](https://github.com/AlchemyViewer/Alchemy) project, and includes
-RLVa. Some features are ported from other open source viewers:
+To open the standalone Inventory Sorter, double-click [tools/inventory-sorter/index.html](tools/inventory-sorter/index.html) in any browser — it runs completely offline on your own machine.
 
-- [Firestorm Viewer](https://www.firestormviewer.org/) (The Phoenix Firestorm Project, Inc. and
-  contributors, including Ansariel Hiller, Cinder Roxley and Techwolf Lupindo): area search,
-  teleport history, LSL preprocessor, virtual trackpad, pie menus, the Contacts window. The LSL
-  preprocessor is Copyright (c) 2010 Modular Systems (BSD license; see
-  `indra/newview/licenses-*.txt`).
-- [Black Dragon Viewer](https://github.com/NiranV/Black-Dragon-Viewer) by NiranV Dean: camera tools,
-  camera recording and playback, bone camera and head tracking, depth of field focus modes,
-  right-click-drag orbit.
+---
 
-Original copyright headers are kept in the ported files. Source is licensed under the LGPL 2.1; see
-`doc/LICENSE-source.txt` and `doc/LGPL-license.txt`. Second Life and related marks belong to Linden
-Research, Inc. Slipstream is not affiliated with or endorsed by Linden Lab.
+## Credits
+
+- Upstream Slipstream Viewer (`sky_line/Slipstream`) — Vulkan engine, RT pipeline, Photo Studio, and the original `slipstream_ngx` DLSS shim (`contrib/ngxshim/LICENSE`, MIT).
+- Linden Lab & Alchemy contributors — base Second Life viewer codebase (LGPL 2.1).

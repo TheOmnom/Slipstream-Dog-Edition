@@ -1,0 +1,112 @@
+# Features in Dog Edition
+
+Where everything lives inside the viewer and how it actually behaves day to day.
+
+---
+
+## 1. Inventory Organizer & `Scripted Input`
+
+Right-click any folder inside Inventory and pick **`Organize...`** (right above the normal `Open` separator).
+
+Two ways to use it:
+- **Quick Organize / Auto-Rules:** Tidies flat junk piles (clothing layers, objects, animations, landmarks, textures) into sane subfolders inside the selected folder.
+- **Scripted Input:** Paste a plain text plan (`MKDIR`, `MOVE`, `TRASH` lines referencing item/folder UUIDs) exported from the standalone [Inventory Sorter](tools/inventory-sorter/index.html) web app and let the viewer run it cleanly against `LLInventoryModel` using native viewer admission rules.
+
+Tip: `New Folder` (the normal SL context menu action) stays untouched right where you expect it.
+
+---
+
+## 2. Offline Inventory Sorter (`tools/inventory-sorter/`)
+
+Open [tools/inventory-sorter/index.html](tools/inventory-sorter/index.html) in Chrome, Firefox, or Edge. Everything runs locally in your browser with zero uploads.
+
+- Load an inventory dump / tree export.
+- Drag or rule-sort folders, and pin your most-used destination folders into the **Pinned Folders** sidebar so they stay in sight while scrolling thousands of items.
+- Export the finished batch as a `Scripted Input` script and paste it into **`Organize...`** inside Slipstream.
+
+---
+
+## 3. Full-Perm Folder Exporter to Disk
+
+Right-click any folder (works in **My Inventory** *and* the **Governor Linden Library**) and choose **`Export Folder to Disk...`**.
+
+What it saves:
+- **Textures:** Fetches the J2K asset from Slipstream's cache/sim and decodes it to lossless `.png` on disk.
+- **Scripts & Notecards:** Saved as readable `.lsl` / `.txt` files.
+- **Manifest:** Writes a CSV summary of every exported item, asset UUID, permissions, and relative output path.
+
+Only items where you hold full permissions (`MODIFY | COPY | TRANSFER`) — or public Library items — are exported, keeping creator permissions respected.
+
+---
+
+## 4. Live IM & Chat Translator + Per-IM `Lang Match`
+
+Open any IM window and look right next to the chat search button:
+
+- **`Translate: Off / On`:** Enables Gemini live translation for incoming and outgoing messages in that conversation (`Ctrl+Shift+T` settings also reachable via the gear icon beside it).
+- **`Lang Match: Off / On`:** When both `Translate` and `Lang Match` are **On**, whatever you type out is translated directly into **the language detected in the last real message the other person sent you in that IM**.
+  - Short filler like `"ok"`, `"haha"`, or emojis won't clobber the detected language.
+  - Even if they messaged you *before* you toggled `Translate` on, clicking `Lang Match: On` catches up on the incoming language in the background.
+  - Turning `Lang Match: Off` goes back to your default configured **Outgoing Language**.
+- **Gear button:** Opens the settings dialog for your Gemini API key (stored locally in `%APPDATA%\SlipstreamViewer\chat_translator.ini`, never committed to git) and default outgoing language.
+
+---
+
+## 5. Unread Friend IM Pulsing Glow
+
+Missed IM tabs buried behind ten group chats are annoying. Whenever an unread IM arrives from someone on your friends list:
+- Their row in the Conversations floater pulses gently in warm amber-gold.
+- The Conversations toolbar button itself pulses in the same amber-gold until you open/read their session, then goes right back to normal.
+
+---
+
+## 6. Bluetooth Stereo Fix (`llwebrtc.dll`)
+
+By default, WebRTC on Windows initializes its WASAPI audio client with `AudioCategory_Communications` (`0x03`). On Bluetooth headphones (Sony WH-1000XM6, AirPods, Bose, etc.), Windows responds by switching the whole headset into 16 kHz mono Hands-Free (`HFP`) mode the instant the viewer opens audio/voice — trashing your music and game sound.
+
+`tools/patch_llwebrtc_audio.py` finds the `SetClientProperties` immediate values inside `llwebrtc.dll` and swaps `0x03` to `0x0B` (`AudioCategory_Media`), keeping an untouched `.bak_orig` backup beside it. Music stays full-band stereo while voice still works if you use a separate desktop/headset mic.
+
+---
+
+## 7. Split Parcel Music vs. Media on a Prim (MOAP)
+
+Open **Preferences -> Sound & Media -> General** right under *Auto-play HUD media*:
+
+- **`Auto-play parcel music stream` (`SlipstreamAutoPlayMusic`, default On):** Plays parcel audio streams automatically as you move between parcels, even if `Auto-play media` is set to **Never**.
+- **`Auto-play media on prims (MOAP)` (`SlipstreamAutoPlayPrimMedia`, default Off):** Keeps in-world prim media boards (TVs, club Tip Jars, vendor panels) dormant until you actually click the prim face yourself.
+
+---
+
+## 8. True `SendSelectionBeam` Privacy Fix
+
+Second Life's viewer code checks **Let others see my selection beam** (`SendSelectionBeam = false`) only for legacy `BEAM`, `POINT`, and `SPHERE` effect IDs (`7`, `9`, `11`). It misses `LL_HUD_EFFECT_SPIRAL` (`12`), `LL_HUD_EFFECT_EDIT` (`13`), and `LL_HUD_EFFECT_POINTAT` (`15`), which are the exact packets other people's viewers still use to draw your click/edit target and arm pointing when **Enable Selection Hints** (`EnableSelectionHints`) is on.
+
+Dog Edition fixes this both in `indra/newview/llhudmanager.cpp` (source builds) and at runtime via `selection_beam_fix.cpp` in `slipstream_ngx.dll`: when `SendSelectionBeam` is off, `SPIRAL`, `EDIT`, and `POINTAT` target packets stay on your screen only (while still letting a `POINTAT_TARGET_CLEAR` packet through if you turn the setting off mid-edit).
+
+---
+
+## 9. Mesh Uploader Companion LOD Auto-Fill
+
+When picking a High-LOD mesh in the Mesh Uploader (`_HIGH`, `_HI`, `_LOD3`, or even Unreal-style `_LOD0`), Dog Edition scans the same folder case-insensitively across `.glb`, `.gltf`, `.dae`, and `.fbx` and auto-fills `MED`, `LOW`, `LOWEST`, and `PHYS` using `_`, `-`, or space separators — plus standalone filenames (`high.glb` -> `med.glb`, `low.glb`, `lowest.glb`, `phys.glb`).
+
+---
+
+## 10. One-Click `Max DLSS` Toggle + Revert
+
+Checking **`Max DLSS`** (available both in **Quick Prefs** and in **Preferences -> Graphics -> Advanced** beside Ray Reconstruction) snapshots your current graphics CVARs to `%APPDATA%\SlipstreamViewer\max_dlss_prev.ini`, then turns on:
+- DLSS + Ray Reconstruction Auto
+- RT GI (ReSTIR), RT Reflections, Full-Res RTAO, RT Mirrors
+- Full-Res DLSS Signals, High-Quality BC7 textures, sharper `-0.75` mip bias
+
+Uncheck it anytime and every snapped value reverts right back to where you had it.
+
+---
+
+## 11. `[N-O]` Fishing Spy (`Auto-Fish`)
+
+Watches Slipstream's chat log for `[N-O]` Fishing rod status lines (`You cast your line` / `You set the hook and reel`) and dispatches `Ctrl+N` / `Ctrl+X` via SDL3 keyboard events so your in-world gestures fire reliably without stealing OS focus.
+
+Toggleable from:
+- The toolbar fish icon (**Auto-Fish**, drag onto any toolbar from Toolbar Buttons if not pinned)
+- Top menu: **World -> Auto-Fish ([N-O] Fishing Spy)**
+- **Quick Prefs** (`Auto-Fish ([N-O] Fishing Spy)` checkbox at the bottom)

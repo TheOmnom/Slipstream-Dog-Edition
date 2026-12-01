@@ -1,0 +1,21 @@
+# Changelog
+
+## 1.7.0.34-dog.1 (2026-12-01)
+
+First public snapshot of **Slipstream — Dog Edition**, rebased on upstream `jetstream-1.7.0.34` (`0b0de59be6`).
+
+### What's in this release
+- **Viewer (`indra/newview/`):**
+  - Fixed `SendSelectionBeam = false` leak in `LLHUDManager` so `SPIRAL`, `EDIT`, and `POINTAT` target packets stay local instead of still showing nearby avatars what you're clicking.
+  - Added split parcel music (`SlipstreamAutoPlayMusic`, default on) vs. Media on a Prim (`SlipstreamAutoPlayPrimMedia`, default off) controls and sound preferences UI.
+  - Expanded companion LOD / Physics file lookup in `LLModelPreview` (`_HIGH`/`_MED`/`_LOW`/`_LOWEST`/`_PHYS`, `LOD0`-`LOD3`, `.glb`/`.gltf`/`.dae`/`.fbx`).
+  - Integrated all Dog Edition XUI additions (`floater_im_session.xml`, `menu_inventory.xml`, `floater_quick_prefs.xml`, `floater_preferences_graphics_advanced.xml`, `panel_preferences_sound_general.xml`, `menu_viewer.xml`, `commands.xml`, `strings.xml`, `textures.xml`, and `settings.xml` defaults).
+- **Runtime Shim (`contrib/ngxshim/`, ABI `v1.4.1` with DLSS Frame Generation):**
+  - Ported all 8 existing custom runtime modules to `1.7.0.34` and added `selection_beam_fix.cpp` as module #9.
+  - Fixed Inventory Organizer `MKDIR` crash after upstream `1.7` changed `LLInventoryModel::createNewCategory` to an 8-argument `LLAdmission` ABI with a hidden `LLUUID` return pointer.
+  - Centralized every `SlipstreamViewer.exe` offset into `contrib/ngxshim/src/viewer_rvas.h` instead of scattering magic addresses across 7 `.cpp` files.
+- **Tools (`tools/` & `Update-Slipstream.bat`):**
+  - Added `Update-Slipstream.bat` / `tools/update_slipstream.py` for 1-click installer updates, XUI merging, Bluetooth patching, shim rebuilds, and verification.
+  - Added `tools/resolve_viewer_symbols.py` to locate viewer RVAs dynamically and flag any drift before rebuilding `slipstream_ngx.dll`.
+  - Bundled `tools/inventory-sorter/` (with sticky Pinned Folders) and `tools/patch_llwebrtc_audio.py` (`llwebrtc.dll` stereo Media fix).
+  - Added `tools/sync_upstream.py` + `upstream-sync` branch tracking to keep Git rebases fast without exceeding GitHub's 2 GB push cap.

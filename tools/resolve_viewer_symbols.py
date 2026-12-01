@@ -390,6 +390,7 @@ def main() -> int:
     parser.add_argument("--exe", type=Path, default=DEFAULT_EXE, help="Path to SlipstreamViewer.exe")
     parser.add_argument("--header", type=Path, default=HEADER_PATH, help="Path to viewer_rvas.h")
     parser.add_argument("--verify", action="store_true", help="Exit non-zero if any resolved RVA differs from header")
+    parser.add_argument("--write", action="store_true", help="Update matching RVA_* constants and version in viewer_rvas.h")
     parser.add_argument("--json", action="store_true", help="Print resolved RVAs as JSON")
     args = parser.parse_args()
 
@@ -445,6 +446,26 @@ def main() -> int:
         print(f"  {k:34s} = 0x{val:07X}  [{status}]{pro_note}")
 
     print(f"\nResolved {len(resolved)} dynamic anchor symbols ({mismatches} drift vs header, {bad_prologues} bad prologues).")
+    if args.write and args.header.exists():
+        txt = args.header.read_text(encoding="utf-8")
+        if inst_ver != "unknown":
+            txt = re.sub(
+                r'(SLIP_DOG_TARGET_VERSION\s*=\s*")[^"]+(";)',
+                rf"\g<1>{inst_ver}\2",
+                txt,
+            )
+        updated = 0
+        for key, new_val in resolved.items():
+            pat = re.compile(rf"(inline constexpr uintptr_t {re.escape(key)}\s*=\s*)0x[0-9A-Fa-f]+;")
+            m = pat.search(txt)
+            if m and existing.get(key) != new_val:
+                txt = txt[: m.start()] + f"{m.group(1)}0x{new_val:07X};" + txt[m.end() :]
+                updated += 1
+        if updated > 0 or (inst_ver != "unknown" and inst_ver != hdr_ver):
+            args.header.write_text(txt, encoding="utf-8", newline="\n")
+            print(f"[OK] Updated {updated} RVA(s) in {args.header}")
+        else:
+            print(f"[OK] {args.header} already matches resolved symbols.")
     if args.verify and (mismatches > 0 or bad_prologues > 0):
         return 2
     return 0
