@@ -83,6 +83,14 @@ git push --force-with-lease origin main
 git push origin upstream-sync
 ```
 
+If you want to publish updated `Setup.exe`, `win64.zip`, and `Overlay.zip` packages to GitHub Releases right afterward, run:
+
+```bat
+python tools\publish_release.py --tag v<version>-dog.1
+```
+
+(Pass `--build-only` if you just want to generate the packages locally without uploading.)
+
 ---
 
 ## Field Notes / Troubleshooting

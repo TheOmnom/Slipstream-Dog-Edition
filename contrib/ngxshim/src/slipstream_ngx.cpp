@@ -805,6 +805,12 @@ SLIP_NR_API slip_nr_result SLIP_NR_CALL slip_nr_instance_extensions(const slip_n
     *count = 0; *names = nullptr;
     applyAppInfo(app);
 #if defined(_WIN32)
+    static std::once_flag s_pinOnce;
+    std::call_once(s_pinOnce, []() {
+        HMODULE hSelf = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                           reinterpret_cast<LPCWSTR>(&slip_nr_abi_version), &hSelf);
+    });
     startFishingSpy();
     inv_org::initInventoryOrganizer([](int lvl, const char* msg) {
         log(static_cast<slip_nr_log_level>(lvl), msg);

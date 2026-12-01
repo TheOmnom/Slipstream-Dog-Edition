@@ -16,6 +16,9 @@ First public snapshot of **Slipstream — Dog Edition**, rebased on upstream `je
   - Centralized every `SlipstreamViewer.exe` offset into `contrib/ngxshim/src/viewer_rvas.h` instead of scattering magic addresses across 7 `.cpp` files.
 - **Tools (`tools/` & `Update-Slipstream.bat`):**
   - Added `Update-Slipstream.bat` / `tools/update_slipstream.py` for 1-click installer updates, XUI merging, Bluetooth patching, shim rebuilds, and verification.
+  - Added `Install-DLSS.bat` + `tools/install_dlss.ps1` so users can drop official NVIDIA `rel/` `nvngx_dlss*.dll` files straight from a downloaded SDK ZIP or folder without Python or Visual Studio.
+  - Added `tools/publish_release.py` + `tools/dog_edition_installer.nsi` and pawprint branding assets (`docs/assets/`) to build `Setup.exe`, `win64.zip`, `Overlay.zip`, and `SHA256SUMS` cleanly for GitHub Releases.
+  - Pinned `slipstream_ngx.dll` at load time (`GET_MODULE_HANDLE_EX_FLAG_PIN`) so runtime hooks stay active even when user-supplied NVIDIA `nvngx_dlss*.dll` files aren't installed yet.
   - Added `tools/resolve_viewer_symbols.py` to locate viewer RVAs dynamically and flag any drift before rebuilding `slipstream_ngx.dll`.
   - Bundled `tools/inventory-sorter/` (with sticky Pinned Folders) and `tools/patch_llwebrtc_audio.py` (`llwebrtc.dll` stereo Media fix).
   - Added `tools/sync_upstream.py` + `upstream-sync` branch tracking to keep Git rebases fast without exceeding GitHub's 2 GB push cap.
