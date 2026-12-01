@@ -3244,6 +3244,18 @@ Now: [STATUS].
               name="0"
               value="0" />
           </combo_box>
+          <check_box
+            control_name="SlipstreamMaxDLSS"
+            follows="left|top"
+            height="16"
+            initial_value="false"
+            label="Max DLSS"
+            layout="topleft"
+            name="MaxDlssToggle"
+            tool_tip="One-click Max DLSS + Ray Tracing preset: enables RT GI (ReSTIR), RT Reflections, Full-Res RTAO, RT Mirrors, Full-Res DLSS Signals, Ray Reconstruction Auto, High-Quality BC7 textures, and sharper mip bias (-0.75). Uncheck to revert all settings back to their previous values."
+            width="110"
+            left="580"
+            top="86" />
           <text
             type="string"
             length="1"

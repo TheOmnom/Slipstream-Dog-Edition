@@ -420,6 +420,22 @@
          function="Inventory.DoToSelected"
          parameter="reload_folder" />
     </menu_item_call>
+    <menu_item_call
+     label="Organize..."
+     layout="topleft"
+     name="Organize Folder">
+        <menu_item_call.on_click
+         function="Inventory.DoToSelected"
+         parameter="organize_folder" />
+    </menu_item_call>
+    <menu_item_call
+     label="Export Folder to Disk..."
+     layout="topleft"
+     name="Export Folder">
+        <menu_item_call.on_click
+         function="Inventory.DoToSelected"
+         parameter="export_folder" />
+    </menu_item_call>
     <menu_item_separator
      layout="topleft"
      name="Open Folder Separator" />

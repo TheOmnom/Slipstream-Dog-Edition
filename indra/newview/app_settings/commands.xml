@@ -522,4 +522,14 @@
            tooltip_ref="Command_FaceNearest_Tooltip"
            execute_function="Avatar.FaceNearest"
            />
+  <command name="fishing_spy"
+           available_in_toybox="true"
+           icon="Command_FishingSpy_Icon"
+           label_ref="Command_FishingSpy_Label"
+           tooltip_ref="Command_FishingSpy_Tooltip"
+           execute_function="ToggleControl"
+           execute_parameters="FishingSpyEnabled"
+           is_running_function="CheckControl"
+           is_running_parameters="FishingSpyEnabled"
+           />
 </commands>

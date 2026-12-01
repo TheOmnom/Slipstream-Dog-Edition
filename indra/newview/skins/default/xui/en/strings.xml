@@ -4461,6 +4461,8 @@ name="Command_360_Capture_Label">360 snapshot</string>
   <string name="Command_View_Label">Camera</string>
   <string name="Command_Voice_Label">Voice Settings</string>
   <string name="Command_Webbrowser_Label">Web Browser</string>
+  <string name="Command_FishingSpy_Label">Auto-Fish</string>
+  <string name="Command_FishingSpy_Tooltip">Toggle [N-O] Fishing Spy (auto-triggers Ctrl+N on Cast and Ctrl+X on Reel)</string>
 
   <string name="Command_360_Capture_Tooltip">Capture a 360 equirectangular image</string>
   <string name="Command_AboutLand_Tooltip">Information about the land you're visiting</string>

@@ -7,7 +7,7 @@
  can_minimize="true"
  can_close="true"
  can_resize="false"
- height="526"
+ height="572"
  width="320"
  layout="topleft"
  name="quick_prefs"
@@ -214,6 +214,18 @@
     <combo_box.item label="Spatial Ultra Performance (3x)" name="15" value="15"/>
     <combo_box.item label="Spatial Custom (RenderVKRenderScale)" name="16" value="16"/>
   </combo_box>
+  <check_box
+     control_name="SlipstreamMaxDLSS"
+     follows="left|top"
+     height="16"
+     initial_value="false"
+     label="Max DLSS"
+     layout="topleft"
+     left="100"
+     name="qp_max_dlss"
+     tool_tip="One-click Max DLSS + Ray Tracing preset: enables RT GI (ReSTIR), RT Reflections, Full-Res RTAO, RT Mirrors, Full-Res DLSS Signals, Ray Reconstruction Auto, High-Quality BC7 textures, and sharper mip bias (-0.75). Uncheck to revert all settings back to their previous values."
+     top_pad="4"
+     width="180" />
   <text
      follows="left|top"
      height="16"
@@ -417,4 +429,14 @@
      width="145">
     <button.commit_callback function="Floater.ToggleOrBringToFront" parameter="sl_ao_editor"/>
   </button>
+  <check_box
+     control_name="FishingSpyEnabled"
+     height="16"
+     label="Auto-Fish ([N-O] Fishing Spy)"
+     layout="topleft"
+     left="10"
+     name="qp_fishing_spy"
+     tool_tip="Automatically trigger Ctrl+N (Cast) and Ctrl+X (Reel) gestures on [N-O] Fishing rod chat messages"
+     top_pad="8"
+     width="300"/>
 </floater>

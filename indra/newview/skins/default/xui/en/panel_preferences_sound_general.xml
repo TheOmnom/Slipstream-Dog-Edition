@@ -23,7 +23,7 @@
    left="0"
    top="0"
    width="500"
-   height="930"
+   height="960"
    name="sound_scroll_panel">
     <slider
      control_name="AudioLevelMaster"
@@ -468,6 +468,32 @@
     left="260"
     top_pad="-15"
     width="15"
+    height="15"/>
+  <check_box
+    name="autoplay_music_stream_check"
+    control_name="SlipstreamAutoPlayMusic"
+    enabled_control="AudioStreamingMusic"
+    value="true"
+    follows="left|top"
+    layout="topleft"
+    tool_tip="Automatically play parcel music streams when entering a parcel, even when Auto-play media is set to Never"
+    label="Auto-play parcel music stream"
+    left="23"
+    top_delta="22"
+    width="225"
+    height="15"/>
+  <check_box
+    name="autoplay_prim_media_check"
+    control_name="SlipstreamAutoPlayPrimMedia"
+    enabled_control="AudioStreamingMedia"
+    value="false"
+    follows="left|top"
+    layout="topleft"
+    tool_tip="Uncheck to require manually clicking each Media on a Prim (MOAP) object before it activates"
+    label="Auto-play media on prims (MOAP)"
+    left="260"
+    top_pad="-15"
+    width="225"
     height="15"/>
   <text
    layout="topleft"

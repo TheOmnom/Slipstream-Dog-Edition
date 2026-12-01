@@ -1235,6 +1235,16 @@
              function="ToggleControl"
              parameter="SlipstreamWorldFrozen" />
         </menu_item_check>
+        <menu_item_check
+         label="Auto-Fish ([N-O] Fishing Spy)"
+         name="AutoFishSpy">
+            <menu_item_check.on_check
+             function="CheckControl"
+             parameter="FishingSpyEnabled" />
+            <menu_item_check.on_click
+             function="ToggleControl"
+             parameter="FishingSpyEnabled" />
+        </menu_item_check>
         <menu
          create_jump_keys="true"
          label="Zoom level"

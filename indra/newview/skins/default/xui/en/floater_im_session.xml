@@ -11,7 +11,7 @@
  can_close="true"
  save_rect="true"
  visible="false"
- width="394"
+ width="468"
  can_resize="true"
  can_tear_off="false"
  min_height="190"
@@ -156,6 +156,63 @@
                  name="chat_search_btn"
                  tool_tip="Search this conversation's history"
                  width="31"/>                
+                <button
+                 follows="top|left"
+                 height="25"
+                 image_hover_unselected="Toolbar_Middle_Over"
+                 image_selected="Toolbar_Middle_Selected"
+                 image_unselected="Toolbar_Middle_Off"
+                 is_toggle="true"
+                 label="Translate: Off"
+                 label_selected="Translate: On"
+                 font="SansSerifSmall"
+                 layout="topleft"
+                 top="1"
+                 left_pad="4"
+                 name="translate_toggle_btn"
+                 tool_tip="Toggle Gemini Live Translation On/Off for this conversation"
+                 width="82">
+                    <button.commit_callback
+                     function="IMSession.Menu.Action"
+                     parameter="xl8_toggle" />
+                </button>
+                <button
+                 follows="top|left"
+                 height="25"
+                 image_hover_unselected="Toolbar_Middle_Over"
+                 image_selected="Toolbar_Middle_Selected"
+                 image_unselected="Toolbar_Middle_Off"
+                 is_toggle="true"
+                 label="Lang Match: Off"
+                 label_selected="Lang Match: On"
+                 font="SansSerifSmall"
+                 layout="topleft"
+                 top="1"
+                 left_pad="2"
+                 name="translate_match_btn"
+                 tool_tip="Language Match: when Translate is On, reply in the same language detected incoming in this IM"
+                 width="94">
+                    <button.commit_callback
+                     function="IMSession.Menu.Action"
+                     parameter="xl8_match" />
+                </button>
+                <button
+                 follows="top|left"
+                 height="25"
+                 image_hover_unselected="Toolbar_Middle_Over"
+                 image_overlay="OptionsMenu_Off"
+                 image_selected="Toolbar_Middle_Selected"
+                 image_unselected="Toolbar_Middle_Off"
+                 layout="topleft"
+                 top="1"
+                 left_pad="2"
+                 name="translate_settings_btn"
+                 tool_tip="Gemini Translation Settings (API Key &amp; Outgoing Language)"
+                 width="27">
+                    <button.commit_callback
+                     function="IMSession.Menu.Action"
+                     parameter="xl8_config" />
+                </button>
                 <button
                  follows="right|top"
                  height="25"
