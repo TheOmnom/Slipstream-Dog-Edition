@@ -79,8 +79,8 @@ Section "${APP_NAME} (required)" SecMain
     SetOutPath "$INSTDIR"
     IfFileExists "$INSTDIR\uninstall_list.nsh.txt" 0 +2
         Call RemovePreviousProgramFiles
-    !include "${LISTS}/install_list.nsh"
-    File "/oname=$INSTDIR\uninstall_list.nsh.txt" "${LISTS}/uninstall_list.txt"
+    !include "${LISTS}\install_list.nsh"
+    File "/oname=$INSTDIR\uninstall_list.nsh.txt" "${LISTS}\uninstall_list.txt"
 
     ; Deploy pinned Dog Edition runtime + DLSS bridge shim to %APPDATA%\SlipstreamViewer\dlss
     ; without overwriting user-provided nvngx_dlss*.dll files.
