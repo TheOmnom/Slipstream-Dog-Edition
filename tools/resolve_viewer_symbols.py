@@ -279,11 +279,22 @@ def resolve_all(pe: PEAnalyzer) -> dict[str, int]:
             and len(calls) <= 10
         ):
             r["RVA_ON_IM_MENU_ACTION"] = fn
-        if fn in by_str[b"FSShowTimestampsNearbyChat"] and fn in by_str[b"use_plain_text_chat_history"]:
-            r["RVA_PROCESS_STYLE_UPDATE"] = fn
+            for ins, tgt in pe.e8_calls_in(fn):
+                off_prev = pe.rva2off(ins - 2)
+                if off_prev and pe.data[off_prev : off_prev + 2] == b"\x31\xC9":
+                    r["RVA_PROCESS_STYLE_UPDATE"] = tgt
 
     if by_str[b"Cannot send IM to everyone unless you're a god."]:
-        r["RVA_IM_SESSION_SEND_MSG"] = by_str[b"Cannot send IM to everyone unless you're a god."][0]
+        send_from_editor = by_str[b"Cannot send IM to everyone unless you're a god."][0]
+        for ins, tgt in pe.e8_calls_in(send_from_editor):
+            off_after = pe.rva2off(ins + 5)
+            if off_after:
+                tail = pe.data[off_after : off_after + 6]
+                if (tail[:2] == b"\x48\x83" and tail[3:4] == b"\x20") or (
+                    tail[:1] == b"\x90" and tail[1:3] == b"\x48\x83" and tail[4:5] == b"\x20"
+                ):
+                    r["RVA_IM_SESSION_SEND_MSG"] = tgt
+                    break
 
     if by_str[b"LLFloaterIMNearbyChat::sendChatFromViewer"]:
         r["RVA_NEARBY_CHAT_SEND"] = by_str[b"LLFloaterIMNearbyChat::sendChatFromViewer"][0]

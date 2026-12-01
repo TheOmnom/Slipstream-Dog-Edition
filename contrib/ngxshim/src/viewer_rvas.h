@@ -37,8 +37,8 @@ inline constexpr uintptr_t RVA_VIEWER_DELETE_SIZED           = 0x4568A58;
 // Chat translator
 inline constexpr uintptr_t RVA_CHAT_HISTORY_APPEND           = 0x0D142F0; // detour (12 bytes)
 inline constexpr uintptr_t RVA_ON_IM_MENU_ACTION             = 0x11C5560; // detour (13 bytes)
-inline constexpr uintptr_t RVA_PROCESS_STYLE_UPDATE          = 0x11CD350;
-inline constexpr uintptr_t RVA_IM_SESSION_SEND_MSG           = 0x11D4110; // detour (17 bytes)
+inline constexpr uintptr_t RVA_PROCESS_STYLE_UPDATE          = 0x11CE970;
+inline constexpr uintptr_t RVA_IM_SESSION_SEND_MSG           = 0x11D5190; // detour (13 bytes)
 inline constexpr uintptr_t RVA_NEARBY_CHAT_SEND              = 0x1A59F80; // detour (15 bytes)
 
 // Unread friend IM pulsing glow

@@ -2388,12 +2388,14 @@ void __fastcall Hook_SendChatFromViewer(const MsvcStdString* utf8text, int type,
         return;
     }
 
-    bool hasKey = false;
+    bool hasKey         = false;
+    bool allowNearbyOut = true;
     {
         std::lock_guard<std::mutex> lk(g_cfgMutex);
-        hasKey = !g_cfg.apiKey.empty();
+        hasKey         = !g_cfg.apiKey.empty();
+        allowNearbyOut = g_cfg.translateNearbyChat;
     }
-    if (!hasKey)
+    if (!hasKey || !allowNearbyOut)
     {
         g_origSendChatFromViewer(utf8text, type, animate, defaultChannel);
         return;
@@ -2517,13 +2519,13 @@ bool resolveAndHookChatTranslatorSEH()
             installInlineDetour(base + slip_rvas::RVA_ON_IM_MENU_ACTION, reinterpret_cast<void*>(&Hook_OnIMSessionMenuItemClicked),
                                 13, kExpMenu, sizeof(kExpMenu)));
 
-        // 3. LLFloaterIMSession::sendMsg (17 bytes)
-        static const uint8_t kExpSendIM[17] = {
-            0x55, 0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0x60, 0x04, 0x00, 0x00
+        // 3. LLFloaterIMSession::sendMsg (13 bytes)
+        static const uint8_t kExpSendIM[13] = {
+            0x55, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x58, 0x48, 0x8D, 0x6C, 0x24, 0x50
         };
         g_origIMSessionSendMsg = reinterpret_cast<FnIMSessionSendMsg>(
             installInlineDetour(base + slip_rvas::RVA_IM_SESSION_SEND_MSG, reinterpret_cast<void*>(&Hook_LLFloaterIMSession_sendMsg),
-                                17, kExpSendIM, sizeof(kExpSendIM)));
+                                13, kExpSendIM, sizeof(kExpSendIM)));
 
         // 4. LLFloaterIMNearbyChat::sendChatFromViewer (15 bytes)
         static const uint8_t kExpSendChat[15] = {
