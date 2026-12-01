@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0.34-dog.2 (2026-12-01)
+
+- **IM & Chat Translator fixes and model selector (`contrib/ngxshim/src/chat_translator.cpp`):**
+  - Fixed crash when toggling **Translate** inside an IM window (`RVA_PROCESS_STYLE_UPDATE` now points at `LLFloaterIMSessionTab::processChatHistoryStyleUpdate(bool)`, and outgoing IM hooks target `LLFloaterIMSession::sendMsg(const std::string&)` at `0x11D5190`).
+  - Added **Translation Model** dropdown in Gemini Translator Settings (`gemini-3.5-flash-lite` default for busy clubs, `gemini-3.1-flash-lite`, `gemma-4-26b-a4b-it`, `gemini-3.6-flash`, `gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-4-neon`, or custom model ID) with live response timing in **Test API Key**.
+  - Split outgoing user messages onto a dedicated fast-lane thread with warm TLS keep-alive sockets and fast-model failover, backed by a 2-thread LIFO incoming pool so crowded club chat doesn't stall or leak raw English.
+- **Dog Edition retitling & update checker:**
+  - Retitled viewer window, taskbar icon (`ll_icon.BMP` / `dog_branding.cpp`), About dialog (`slipstream_128.png` + `AboutHeader`), login/help menus, and notifications to **Slipstream - Dog Edition**.
+  - Pointed the built-in viewer update checker (`Help -> Check for Dog Edition updates` via `docs/update-feed.json`), `Update-Slipstream.bat`, and the zero-Python `Update-Dog-Edition.bat` / `tools/update_dog_edition.ps1` directly at `https://github.com/TheOmnom/Slipstream-Dog-Edition/releases` (keeping `--upstream` in `tools/update_slipstream.py` for pulling new upstream Jetstream drops).
+
 ## 1.7.0.34-dog.1 (2026-12-01)
 
 First public snapshot of **Slipstream — Dog Edition**, rebased on upstream `jetstream-1.7.0.34` (`0b0de59be6`).

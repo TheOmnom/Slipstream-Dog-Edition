@@ -4243,7 +4243,7 @@ bool LLAppViewer::initConfiguration()
     //
     if (LLVersionInfo::instance().getViewerMaturity() != LLVersionInfo::RELEASE_VIEWER)
     {
-        gWindowTitle = LLVersionInfo::instance().getChannelAndVersion();
+        gWindowTitle = std::string("Slipstream - Dog Edition ") + LLVersionInfo::instance().getVersion();
     }
     else
     {

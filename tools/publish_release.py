@@ -180,7 +180,35 @@ exit /b 1
     dest.write_text(bat, encoding="utf-8")
 
 
-def stage_viewer(stage_dir: Path, install_dir: Path, shim_dll: Path, version: str) -> None:
+def compute_feed_build(version: str, tag: str) -> tuple[str, str]:
+    parts = [int(x) for x in re.findall(r"\d+", version)[:4]]
+    while len(parts) < 4:
+        parts.append(0)
+    m_dog = re.search(r"-dog\.(\d+)", tag)
+    dog_rev = int(m_dog.group(1)) if m_dog else 1
+    feed_build = f"{parts[0]}.{parts[1]}.{parts[2]}.{parts[3] * 100 + dog_rev}"
+    label = f"{version} (dog.{dog_rev})"
+    return feed_build, label
+
+
+def update_feed_json(tag: str, version: str) -> str:
+    feed_build, label = compute_feed_build(version, tag)
+    feed = {
+        "build": feed_build,
+        "label": label,
+        "notes_url": f"https://github.com/{GITHUB_REPO}/releases/tag/{tag}",
+        "downloads": {
+            "windows_setup": f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/Slipstream_Dog-Edition_{version}_Setup.exe",
+            "windows_zip": f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/Slipstream_Dog-Edition_{version}_win64.zip",
+        },
+    }
+    feed_path = REPO_ROOT / "docs" / "update-feed.json"
+    feed_path.parent.mkdir(parents=True, exist_ok=True)
+    feed_path.write_text(json.dumps(feed, indent=2) + "\n", encoding="utf-8")
+    return feed_build
+
+
+def stage_viewer(stage_dir: Path, install_dir: Path, shim_dll: Path, version: str, dog_tag: str, feed_build: str) -> None:
     print(f"Staging clean viewer tree into {stage_dir} ...")
     if stage_dir.exists():
         shutil.rmtree(stage_dir)
@@ -204,11 +232,39 @@ def stage_viewer(stage_dir: Path, install_dir: Path, shim_dll: Path, version: st
 
     shutil.copy2(shim_dll, stage_dir / "slipstream_ngx.dll")
     shutil.copy2(REPO_ROOT / "Install-DLSS.bat", stage_dir / "Install-DLSS.bat")
+    shutil.copy2(REPO_ROOT / "Update-Dog-Edition.bat", stage_dir / "Update-Dog-Edition.bat")
     tools_dst = stage_dir / "tools"
     tools_dst.mkdir(parents=True, exist_ok=True)
     shutil.copy2(REPO_ROOT / "tools" / "install_dlss.ps1", tools_dst / "install_dlss.ps1")
+    shutil.copy2(REPO_ROOT / "tools" / "update_dog_edition.ps1", tools_dst / "update_dog_edition.ps1")
     shutil.copytree(REPO_ROOT / "tools" / "inventory-sorter", tools_dst / "inventory-sorter")
     shutil.copy2(REPO_ROOT / "docs" / "assets" / "dog_edition.ico", stage_dir / "dog_edition.ico")
+    shutil.copy2(REPO_ROOT / "indra" / "newview" / "res-sdl" / "ll_icon.BMP", stage_dir / "res-sdl" / "ll_icon.BMP")
+    shutil.copy2(
+        REPO_ROOT / "indra" / "newview" / "skins" / "default" / "textures" / "slipstream" / "slipstream_128.png",
+        stage_dir / "skins" / "default" / "textures" / "slipstream" / "slipstream_128.png",
+    )
+
+    bd_path = stage_dir / "build_data.json"
+    if bd_path.exists():
+        bd = json.loads(bd_path.read_text(encoding="utf-8"))
+        bd["AppName"] = "Slipstream - Dog Edition"
+        bd_path.write_text(json.dumps(bd), encoding="utf-8")
+
+    (stage_dir / "dog_edition.json").write_text(
+        json.dumps(
+            {
+                "name": "Slipstream - Dog Edition",
+                "tag": dog_tag,
+                "version": version,
+                "feed_build": feed_build,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
     write_dog_readme(stage_dir / "DOG_EDITION_README.txt", version)
     audit_stage(stage_dir)
 
@@ -221,16 +277,27 @@ def stage_overlay(overlay_dir: Path, shim_dll: Path, version: str) -> None:
 
     shutil.copy2(shim_dll, overlay_dir / "slipstream_ngx.dll")
     shutil.copy2(REPO_ROOT / "Install-DLSS.bat", overlay_dir / "Install-DLSS.bat")
+    shutil.copy2(REPO_ROOT / "Update-Dog-Edition.bat", overlay_dir / "Update-Dog-Edition.bat")
     write_apply_overlay_bat(overlay_dir / "Apply-Dog-Edition.bat")
     write_dog_readme(overlay_dir / "DOG_EDITION_README.txt", version)
 
     t_dst = overlay_dir / "tools"
     t_dst.mkdir(parents=True, exist_ok=True)
-    for script in ("apply_custom_xui.py", "patch_llwebrtc_audio.py", "install_dlss.ps1", "verify_install.py"):
+    for script in ("apply_custom_xui.py", "patch_llwebrtc_audio.py", "install_dlss.ps1", "update_dog_edition.ps1", "verify_install.py"):
         shutil.copy2(REPO_ROOT / "tools" / script, t_dst / script)
     shutil.copytree(REPO_ROOT / "tools" / "inventory-sorter", t_dst / "inventory-sorter")
 
-    # apply_custom_xui.py looks for repo fish.svg + viewer_rvas.h when run from overlay
+    # apply_custom_xui.py looks for repo branding + fish.svg when run from overlay
+    (overlay_dir / "docs" / "assets").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO_ROOT / "docs" / "assets" / "dog_edition.ico", overlay_dir / "docs" / "assets" / "dog_edition.ico")
+    (overlay_dir / "indra" / "newview" / "res-sdl").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(REPO_ROOT / "indra" / "newview" / "res-sdl" / "ll_icon.BMP", overlay_dir / "indra" / "newview" / "res-sdl" / "ll_icon.BMP")
+    slip_tex_dst = overlay_dir / "indra" / "newview" / "skins" / "default" / "textures" / "slipstream"
+    slip_tex_dst.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        REPO_ROOT / "indra" / "newview" / "skins" / "default" / "textures" / "slipstream" / "slipstream_128.png",
+        slip_tex_dst / "slipstream_128.png",
+    )
     fish_dst = overlay_dir / "indra" / "newview" / "skins" / "default" / "textures" / "phosphor"
     fish_dst.mkdir(parents=True, exist_ok=True)
     shutil.copy2(
@@ -419,7 +486,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.1", help="Release tag name (e.g. v1.7.0.34-dog.1)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.2", help="Release tag name (e.g. v1.7.0.34-dog.2)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)
@@ -433,6 +500,8 @@ def main() -> int:
     if not shim_dll.exists():
         raise FileNotFoundError(f"Missing compiled shim at {shim_dll}. Build contrib/ngxshim first.")
 
+    feed_build = update_feed_json(args.tag, version)
+
     work_dir = Path(tempfile.mkdtemp(prefix="slipstream-dog-release-"))
     out_dir = args.out_dir or (work_dir / "dist")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -442,7 +511,7 @@ def main() -> int:
     overlay_stage = work_dir / f"Slipstream_Dog-Edition_{version}_Overlay"
 
     try:
-        stage_viewer(viewer_stage, args.install_dir, shim_dll, version)
+        stage_viewer(viewer_stage, args.install_dir, shim_dll, version, args.tag, feed_build)
         stage_overlay(overlay_stage, shim_dll, version)
 
         setup_exe = out_dir / f"Slipstream_Dog-Edition_{version}_Setup.exe"

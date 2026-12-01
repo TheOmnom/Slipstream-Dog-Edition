@@ -54,7 +54,7 @@ namespace
     constexpr size_t MAX_FEED_BYTES = 64 * 1024;
     constexpr unsigned int TIMEOUT_SECONDS = 20;
     // Every version's notes; opened after an update when the feed can't name this build's.
-    constexpr const char* RELEASE_NOTES_FALLBACK = "https://slipstreamviewer.org/releases.html";
+    constexpr const char* RELEASE_NOTES_FALLBACK = "https://github.com/TheOmnom/Slipstream-Dog-Edition/releases";
 
     using Version = std::array<U64, 4>;
 

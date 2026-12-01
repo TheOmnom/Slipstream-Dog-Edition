@@ -121,7 +121,12 @@ namespace SLUpdateApply
 {
     bool urlAllowed(const std::string& url)
     {
-        static const char* hosts[] = { "https://git.slipstreamviewer.org/", "https://slipstreamviewer.org/" };
+        static const char* hosts[] = {
+            "https://git.slipstreamviewer.org/",
+            "https://slipstreamviewer.org/",
+            "https://github.com/TheOmnom/Slipstream-Dog-Edition/",
+            "https://raw.githubusercontent.com/TheOmnom/Slipstream-Dog-Edition/",
+        };
         for (const char* h : hosts)
         {
             const std::string prefix(h);

@@ -15604,7 +15604,7 @@ You can find them again any time under Help &gt; Slipstream Help (wiki).
    icon="notify.tga"
    name="UpdateAvailable"
    type="notify">
-[APP_NAME] [VERSION] is available. You have [CURRENT].
+[APP_NAME] [VERSION] is available on GitHub.
     <tag>confirm</tag>
     <form name="form">
       <button
@@ -15644,7 +15644,7 @@ You can find them again any time under Help &gt; Slipstream Help (wiki).
    icon="alertmodal.tga"
    name="UpdateAvailableModal"
    type="alertmodal">
-[APP_NAME] [VERSION] is available. You have [CURRENT].
+[APP_NAME] [VERSION] is available on GitHub.
     <tag>confirm</tag>
     <form name="form">
       <button
@@ -15706,7 +15706,7 @@ You can find them again any time under Help &gt; Slipstream Help (wiki).
    icon="alertmodal.tga"
    name="UpdateCheckUpToDate"
    type="alertmodal">
-You're up to date ([CURRENT]).
+[APP_NAME] is up to date.
     <tag>confirm</tag>
     <usetemplate
      name="okbutton"
@@ -15717,7 +15717,7 @@ You're up to date ([CURRENT]).
    icon="alertmodal.tga"
    name="UpdateCheckFailed"
    type="alertmodal">
-Couldn't check for updates. Please try again later, or see https://slipstreamviewer.org/ for the newest version.
+Couldn't check for updates. Please try again later, or visit https://github.com/TheOmnom/Slipstream-Dog-Edition/releases for the newest Dog Edition release.
     <tag>fail</tag>
     <usetemplate
      name="okbutton"

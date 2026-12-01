@@ -78,6 +78,8 @@ add_library(slipstream_ngx SHARED
   src/media_autoplay_split.h
   src/selection_beam_fix.cpp
   src/selection_beam_fix.h
+  src/dog_branding.cpp
+  src/dog_branding.h
   include/slipstream_ngx.h)
 set_target_properties(slipstream_ngx PROPERTIES
   CXX_STANDARD 17

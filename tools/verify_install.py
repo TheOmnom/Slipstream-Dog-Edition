@@ -120,14 +120,16 @@ def verify_install(install_dir: Path, appdata_dir: Path) -> int:
             return 1
     print(f"[OK] All {len(expected_prologues)} detour/target prologues verified against SlipstreamViewer.exe")
 
-    # 5. All 11 XML files + fish.svg + bundled Inventory Sorter
+    # 5. All XML files + icons + branding + bundled Inventory Sorter
     checks = [
         (r"app_settings\commands.xml", ["fishing_spy", "FishingSpyEnabled"]),
-        (r"app_settings\settings.xml", ["FishingSpyEnabled", "GeminiTranslateEnabled", "SlipstreamMaxDLSS", "SlipstreamAutoPlayMusic", "SlipstreamAutoPlayPrimMedia"]),
+        (r"app_settings\settings.xml", ["FishingSpyEnabled", "GeminiTranslateEnabled", "SlipstreamMaxDLSS", "SlipstreamAutoPlayMusic", "SlipstreamAutoPlayPrimMedia", "TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json"]),
         (r"skins\default\textures\textures.xml", ["Command_FishingSpy_Icon"]),
         (r"skins\slipstream\textures\textures.xml", ["Command_FishingSpy_Icon"]),
-        (r"skins\default\xui\en\strings.xml", ["Command_FishingSpy_Label", "Command_FishingSpy_Tooltip"]),
-        (r"skins\default\xui\en\menu_viewer.xml", ["AutoFishSpy", "FishingSpyEnabled"]),
+        (r"skins\default\xui\en\strings.xml", ["Command_FishingSpy_Label", "Command_FishingSpy_Tooltip", "<string name=\"APP_NAME\">Slipstream - Dog Edition</string>"]),
+        (r"skins\default\xui\en\notifications.xml", ["TheOmnom/Slipstream-Dog-Edition/releases"]),
+        (r"skins\default\xui\en\menu_viewer.xml", ["AutoFishSpy", "FishingSpyEnabled", "Check for Dog Edition updates"]),
+        (r"skins\default\xui\en\menu_login.xml", ["Check for Dog Edition updates"]),
         (r"skins\default\xui\en\floater_quick_prefs.xml", ["qp_max_dlss", "qp_fishing_spy"]),
         (r"skins\default\xui\en\floater_preferences_graphics_advanced.xml", ["MaxDlssToggle", "SlipstreamMaxDLSS"]),
         (r"skins\default\xui\en\menu_inventory.xml", ["Organize Folder", "Export Folder", 'name="New Folder"', 'parameter="category"']),
@@ -143,15 +145,25 @@ def verify_install(install_dir: Path, appdata_dir: Path) -> int:
                 print(f"FAIL: Missing '{n}' in {fp}")
                 return 1
 
-    if not (install_dir / r"skins\default\textures\phosphor\fish.svg").exists():
-        print("FAIL: Missing phosphor/fish.svg")
+    if bd_path.exists() and bd.get("AppName") != "Slipstream - Dog Edition":
+        print(f"FAIL: build_data.json AppName is {bd.get('AppName')!r}, expected 'Slipstream - Dog Edition'")
         return 1
+
+    for req_file in (
+        install_dir / r"skins\default\textures\phosphor\fish.svg",
+        install_dir / r"skins\default\textures\slipstream\slipstream_128.png",
+        install_dir / r"res-sdl\ll_icon.BMP",
+        install_dir / "dog_edition.ico",
+    ):
+        if not req_file.exists():
+            print(f"FAIL: Missing {req_file}")
+            return 1
 
     if not (REPO_ROOT / "tools" / "inventory-sorter" / "index.html").exists():
         print("FAIL: Missing bundled tools/inventory-sorter/index.html")
         return 1
 
-    print(f"[OK] All {len(checks)} XML files valid, fish.svg present, Inventory Sorter intact")
+    print(f"[OK] All {len(checks)} XML files valid, Dog Edition branding/icons intact, Inventory Sorter ready")
     print("\nALL DOG EDITION VERIFICATION CHECKS PASSED.")
     return 0
 

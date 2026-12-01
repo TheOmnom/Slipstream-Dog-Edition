@@ -12,7 +12,8 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-RELEASES_API = "https://git.slipstreamviewer.org/api/v1/repos/sky_line/Slipstream/releases?limit=10"
+DOG_RELEASES_API = "https://api.github.com/repos/TheOmnom/Slipstream-Dog-Edition/releases?per_page=10"
+UPSTREAM_RELEASES_API = "https://git.slipstreamviewer.org/api/v1/repos/sky_line/Slipstream/releases?limit=10"
 DEFAULT_INSTALL_DIR = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Slipstream"
 DEFAULT_APPDATA_DIR = Path(os.environ.get("APPDATA", "")) / "SlipstreamViewer"
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -56,17 +57,27 @@ def find_cmake_bin() -> str | None:
     return None
 
 
-def parse_version_tuple(s: str) -> tuple[int, ...]:
+def parse_dog_version_tuple(s: str) -> tuple[int, ...]:
+    dog_rev = 0
+    m_dog = re.search(r"-dog\.(\d+)", s)
+    if m_dog:
+        dog_rev = int(m_dog.group(1))
+        s = s[: m_dog.start()]
     nums = [int(x) for x in re.findall(r"\d+", s)]
-    return tuple(nums)
+    while len(nums) < 4:
+        nums.append(0)
+    return tuple(nums[:4] + [dog_rev])
 
 
-def fetch_latest_release() -> dict | None:
-    req = urllib.request.Request(RELEASES_API, headers={"User-Agent": "Slipstream-Dog-Edition-Updater"})
+def fetch_latest_release(api_url: str) -> dict | None:
+    req = urllib.request.Request(
+        api_url,
+        headers={"User-Agent": "Slipstream-Dog-Edition-Updater", "Accept": "application/json"},
+    )
     with urllib.request.urlopen(req, timeout=20) as resp:
         releases = json.loads(resp.read().decode("utf-8"))
     for rel in releases:
-        if rel.get("draft"):
+        if rel.get("draft") or rel.get("prerelease"):
             continue
         assets = rel.get("assets") or []
         setup_asset = next((a for a in assets if a.get("name", "").endswith("_Setup.exe")), None)
@@ -83,6 +94,23 @@ def get_installed_version(install_dir: Path) -> str:
         except Exception:
             pass
     return "0.0.0.0"
+
+
+def get_installed_dog_tag(install_dir: Path) -> str:
+    dj = install_dir / "dog_edition.json"
+    if dj.exists():
+        try:
+            data = json.loads(dj.read_text(encoding="utf-8"))
+            if data.get("tag"):
+                return str(data["tag"])
+            if data.get("version"):
+                return f"v{data['version']}-dog.1"
+        except Exception:
+            pass
+    ver = get_installed_version(install_dir)
+    if ver != "0.0.0.0":
+        return f"v{ver}-dog.1"
+    return "v0.0.0.0-dog.0"
 
 
 def download_and_install(rel: dict, install_dir: Path) -> int:
@@ -132,7 +160,8 @@ def run_step(cmd: list[str], env: dict[str, str] | None = None) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Only check if a newer Slipstream build is available")
+    parser.add_argument("--check", action="store_true", help="Check if a newer Dog Edition (or --upstream) build is available")
+    parser.add_argument("--upstream", action="store_true", help="Maintainer mode: pull upstream Forgejo Jetstream installer and re-apply patches")
     parser.add_argument("--apply-only", action="store_true", help="Skip downloading Setup.exe; re-apply patches/XUI/DLL to current install")
     parser.add_argument("--rebuild-dll", action="store_true", help="Force rebuilding slipstream_ngx.dll even if already installed")
     parser.add_argument("--dlss-sdk-dir", type=Path, default=None, help="Path to NVIDIA DLSS SDK clone")
@@ -140,40 +169,72 @@ def main() -> int:
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)
     args = parser.parse_args()
 
-    installed = get_installed_version(args.install_dir)
-    print(f"Installed Slipstream version: {installed}")
+    installed_ver = get_installed_version(args.install_dir)
+    installed_tag = get_installed_dog_tag(args.install_dir)
 
-    latest_rel = None
-    latest_ver = installed
-    if not args.apply_only or args.check:
+    if args.upstream:
+        print(f"Installed Slipstream version: {installed_ver} ({installed_tag})")
+        latest_rel = None
+        latest_ver = installed_ver
+        if not args.apply_only or args.check:
+            try:
+                latest_rel = fetch_latest_release(UPSTREAM_RELEASES_API)
+                if latest_rel:
+                    latest_tag = latest_rel.get("tag_name", "")
+                    m = re.search(r"(\d+\.\d+\.\d+(?:\.\d+)?)", latest_tag)
+                    latest_ver = m.group(1) if m else latest_tag
+                    print(f"Latest upstream release:      {latest_tag} ({latest_ver})")
+            except Exception as e:
+                print(f"Warning: could not check upstream Forgejo releases ({e})")
+
+        if args.check:
+            if latest_rel and parse_dog_version_tuple(latest_ver) > parse_dog_version_tuple(installed_ver):
+                print("Upstream update available! Run with --upstream to install and re-patch.")
+                return 10
+            print("Upstream matches your base Slipstream build.")
+            return 0
+
+        if not args.apply_only and latest_rel and parse_dog_version_tuple(latest_ver) > parse_dog_version_tuple(installed_ver):
+            rc = download_and_install(latest_rel, args.install_dir)
+            if rc != 0:
+                print(f"ERROR: Installer exited with code {rc}")
+                return rc
+    elif not args.apply_only:
+        print(f"Installed Dog Edition build: {installed_tag} ({installed_ver})")
+        latest_rel = None
+        latest_tag = installed_tag
         try:
-            latest_rel = fetch_latest_release()
+            latest_rel = fetch_latest_release(DOG_RELEASES_API)
             if latest_rel:
-                latest_tag = latest_rel.get("tag_name", "")
-                m = re.search(r"(\d+\.\d+\.\d+(?:\.\d+)?)", latest_tag)
-                latest_ver = m.group(1) if m else latest_tag
-                print(f"Latest upstream release:      {latest_tag} ({latest_ver})")
+                latest_tag = latest_rel.get("tag_name", installed_tag)
+                print(f"Latest Dog Edition release:  {latest_tag}")
         except Exception as e:
-            print(f"Warning: could not check Forgejo releases ({e})")
+            print(f"Warning: could not check Dog Edition GitHub releases ({e})")
+            if args.check:
+                return 1
 
-    if args.check:
-        if latest_rel and parse_version_tuple(latest_ver) > parse_version_tuple(installed):
-            print("Update available! Run Update-Slipstream.bat (or without --check) to update.")
-            return 10
-        print("You are already on the latest build.")
+        has_newer = bool(latest_rel and parse_dog_version_tuple(latest_tag) > parse_dog_version_tuple(installed_tag))
+        if args.check:
+            if has_newer:
+                print(f"Dog Edition update available ({installed_tag} -> {latest_tag})! Run Update-Slipstream.bat to update.")
+                return 10
+            print(f"You are already on the latest Dog Edition build ({latest_tag}).")
+            return 0
+
+        if has_newer:
+            rc = download_and_install(latest_rel, args.install_dir)
+            if rc != 0:
+                print(f"ERROR: Installer exited with code {rc}")
+                return rc
+            return run_step([sys.executable, str(REPO_ROOT / "tools" / "verify_install.py"), "--install-dir", str(args.install_dir), "--appdata-dir", str(args.appdata_dir)])
+        print(f"You are already on the latest Dog Edition build ({latest_tag}).")
         return 0
-
-    if not args.apply_only and latest_rel and parse_version_tuple(latest_ver) > parse_version_tuple(installed):
-        rc = download_and_install(latest_rel, args.install_dir)
-        if rc != 0:
-            print(f"ERROR: Installer exited with code {rc}")
-            return rc
 
     if not (args.install_dir / "SlipstreamViewer.exe").exists():
         print(f"ERROR: SlipstreamViewer.exe not found in {args.install_dir}")
         return 1
 
-    # 1. Re-apply XUI, settings, and icon edits
+    # 1. Re-apply XUI, settings, and branding edits
     rc = run_step([sys.executable, str(REPO_ROOT / "tools" / "apply_custom_xui.py"), "--install-dir", str(args.install_dir)])
     if rc != 0:
         return rc

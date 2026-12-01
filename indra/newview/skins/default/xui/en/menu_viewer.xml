@@ -2570,11 +2570,11 @@ function="World.EnvPreset"
              parameter="https://slipstreamviewer.org/wiki/" />
         </menu_item_call>
         <menu_item_call
-         label="Slipstream website"
+         label="Dog Edition GitHub &amp; Releases"
          name="Slipstream Website">
             <menu_item_call.on_click
              function="Help.OpenExternalURL"
-             parameter="https://slipstreamviewer.org/" />
+             parameter="https://github.com/TheOmnom/Slipstream-Dog-Edition/releases" />
         </menu_item_call>
         <menu_item_call
          label="Set up Slipstream like my old viewer..."
@@ -2597,7 +2597,7 @@ function="World.EnvPreset"
              function="Help.PerformanceTimings"/>
         </menu_item_call>
         <menu_item_call
-         label="Check for updates"
+         label="Check for Dog Edition updates"
          name="Check For Updates">
             <menu_item_call.on_click
              function="Help.CheckForUpdates"/>

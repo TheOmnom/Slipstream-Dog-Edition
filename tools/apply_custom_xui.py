@@ -1,6 +1,7 @@
 """Apply Slipstream - Dog Edition XUI, settings, and icon edits onto an installed Slipstream Viewer."""
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -10,37 +11,65 @@ from pathlib import Path
 
 DEFAULT_INSTALL_DIR = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Slipstream"
 REPO_ROOT = Path(__file__).resolve().parent.parent
+DOG_GITHUB_REPO = "TheOmnom/Slipstream-Dog-Edition"
+DOG_FEED_URL = f"https://raw.githubusercontent.com/{DOG_GITHUB_REPO}/main/docs/update-feed.json"
+DOG_RELEASES_URL = f"https://github.com/{DOG_GITHUB_REPO}/releases"
+DEFAULT_DOG_TAG = "v1.7.0.34-dog.2"
+
+
+def compute_feed_build(viewer_version: str, dog_tag: str) -> str:
+    parts = [int(x) for x in re.findall(r"\d+", viewer_version)[:4]]
+    while len(parts) < 4:
+        parts.append(0)
+    m_dog = re.search(r"-dog\.(\d+)", dog_tag)
+    dog_rev = int(m_dog.group(1)) if m_dog else 1
+    feed_build_num = parts[3] * 100 + dog_rev
+    return f"{parts[0]}.{parts[1]}.{parts[2]}.{feed_build_num}"
 
 
 def set_setting_value(text: str, key: str, val_tag: str, new_val: str) -> str:
     pat = re.compile(
-        rf"(<key>{re.escape(key)}</key>\s*<map>.*?<key>Value</key>\s*<{val_tag}>)([^<]*)(</{val_tag}>\s*</map>)",
+        rf"(<key>{re.escape(key)}</key>\s*<map>.*?<key>Value</key>\s*)(?:<{val_tag}>([^<]*)</{val_tag}>|<{val_tag}\s*/>)(\s*</map>)",
         flags=re.DOTALL,
     )
     m = pat.search(text)
     if not m:
         raise RuntimeError(f"Setting '{key}' (<{val_tag}>) not found in app_settings/settings.xml")
-    old_val = m.group(2)
+    old_val = m.group(2) if m.group(2) is not None else ""
     if old_val != new_val:
-        print(f"    settings.xml: {key}: {old_val} -> {new_val}")
-    return text[: m.start(2)] + new_val + text[m.end(2) :]
+        print(f"    settings.xml: {key}: {old_val!r} -> {new_val!r}")
+    return text[: m.start()] + f"{m.group(1)}<{val_tag}>{new_val}</{val_tag}>{m.group(3)}" + text[m.end() :]
 
 
-def apply_xui(install_dir: Path, backup_dir: Path | None = None) -> int:
+def set_xml_string_entry(txt: str, name: str, new_val: str) -> tuple[str, bool]:
+    pat = re.compile(rf'(<string\b[^>]*\bname="{re.escape(name)}"[^>]*>)(.*?)(</string>)', flags=re.DOTALL)
+    m = pat.search(txt)
+    if not m:
+        raise RuntimeError(f'String entry "{name}" not found')
+    if m.group(2) == new_val:
+        return txt, False
+    return txt[: m.start(2)] + new_val + txt[m.end(2) :], True
+
+
+def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = DEFAULT_DOG_TAG) -> int:
     if not (install_dir / "SlipstreamViewer.exe").exists():
         print(f"ERROR: SlipstreamViewer.exe not found in {install_dir}")
         return 1
 
     rels = [
         r"skins\default\textures\phosphor\fish.svg",
+        r"skins\default\textures\slipstream\slipstream_128.png",
+        r"res-sdl\ll_icon.BMP",
         r"app_settings\commands.xml",
         r"app_settings\settings.xml",
         r"skins\default\textures\textures.xml",
         r"skins\slipstream\textures\textures.xml",
         r"skins\default\xui\en\strings.xml",
+        r"skins\default\xui\en\notifications.xml",
         r"skins\default\xui\en\floater_quick_prefs.xml",
         r"skins\default\xui\en\floater_preferences_graphics_advanced.xml",
         r"skins\default\xui\en\menu_viewer.xml",
+        r"skins\default\xui\en\menu_login.xml",
         r"skins\default\xui\en\menu_inventory.xml",
         r"skins\default\xui\en\floater_im_session.xml",
         r"skins\default\xui\en\panel_preferences_sound_general.xml",
@@ -64,6 +93,46 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None) -> int:
         print("[1] Installed phosphor/fish.svg")
     else:
         print("[1] phosphor/fish.svg already up to date")
+
+    # 1b. Branding assets (dog_edition.ico, ll_icon.BMP, slipstream_128.png) & metadata
+    repo_ico = REPO_ROOT / "docs" / "assets" / "dog_edition.ico"
+    inst_ico = install_dir / "dog_edition.ico"
+    if repo_ico.exists() and (not inst_ico.exists() or inst_ico.read_bytes() != repo_ico.read_bytes()):
+        shutil.copy2(repo_ico, inst_ico)
+        print("[1b] Installed dog_edition.ico")
+
+    repo_bmp = REPO_ROOT / "indra" / "newview" / "res-sdl" / "ll_icon.BMP"
+    inst_bmp = install_dir / r"res-sdl\ll_icon.BMP"
+    if repo_bmp.exists() and (not inst_bmp.exists() or inst_bmp.read_bytes() != repo_bmp.read_bytes()):
+        inst_bmp.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo_bmp, inst_bmp)
+        print("[1c] Installed Dog Edition ll_icon.BMP")
+
+    repo_128 = REPO_ROOT / "indra" / "newview" / "skins" / "default" / "textures" / "slipstream" / "slipstream_128.png"
+    inst_128 = install_dir / r"skins\default\textures\slipstream\slipstream_128.png"
+    if repo_128.exists() and (not inst_128.exists() or inst_128.read_bytes() != repo_128.read_bytes()):
+        inst_128.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(repo_128, inst_128)
+        print("[1d] Installed Dog Edition slipstream_128.png")
+
+    viewer_version = "1.7.0.34"
+    bd_path = install_dir / "build_data.json"
+    if bd_path.exists():
+        bd = json.loads(bd_path.read_text(encoding="utf-8"))
+        viewer_version = bd.get("Version", viewer_version)
+        if bd.get("AppName") != "Slipstream - Dog Edition":
+            bd["AppName"] = "Slipstream - Dog Edition"
+            bd_path.write_text(json.dumps(bd), encoding="utf-8")
+            print("[1e] Updated build_data.json AppName -> Slipstream - Dog Edition")
+
+    feed_build = compute_feed_build(viewer_version, dog_tag)
+    dog_meta = {
+        "name": "Slipstream - Dog Edition",
+        "tag": dog_tag,
+        "version": viewer_version,
+        "feed_build": feed_build,
+    }
+    (install_dir / "dog_edition.json").write_text(json.dumps(dog_meta, indent=2) + "\n", encoding="utf-8")
 
     # 2. app_settings\commands.xml
     p = install_dir / r"app_settings\commands.xml"
@@ -103,6 +172,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None) -> int:
     # 5. strings.xml
     p = install_dir / r"skins\default\xui\en\strings.xml"
     txt = p.read_text(encoding="utf-8")
+    str_changed = False
     if 'name="Command_FishingSpy_Label"' not in txt:
         ins = (
             '  <string name="Command_FishingSpy_Label">Auto-Fish</string>\n'
@@ -112,12 +182,58 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None) -> int:
         if anchor not in txt:
             raise RuntimeError("Command_Webbrowser_Label anchor not found in strings.xml")
         txt = txt.replace(anchor, anchor + ins, 1)
+        str_changed = True
+    about_header = (
+        "\nSlipstream - Dog Edition (community fork built on Slipstream by Sky Line / Bluefast Studios).\n\n"
+        "[CHANNEL] &#x2014; Dog Edition [VIEWER_VERSION_0].[VIEWER_VERSION_1].[VIEWER_VERSION_2].[VIEWER_VERSION_3] ([ADDRESS_SIZE]bit) ([ARCHITECTURE])\n"
+        "[[VIEWER_RELEASE_NOTES_URL] [ReleaseNotes]]\n"
+        f"Dog Edition GitHub: https://github.com/{DOG_GITHUB_REPO}\n"
+        "Upstream Slipstream: https://git.slipstreamviewer.org/sky_line/Slipstream\n\n"
+        "This software is not provided or supported by Linden Lab, the makers of Second Life.\n\t"
+    )
+    for k, v in (
+        ("APP_NAME", "Slipstream - Dog Edition"),
+        ("CAPITALIZED_APP_NAME", "SLIPSTREAM - DOG EDITION"),
+        ("AboutHeader", about_header),
+        ("ViewerDownloadURL", DOG_RELEASES_URL),
+        ("RELEASE_NOTES_BASE_URL", f"{DOG_RELEASES_URL}/tag/"),
+    ):
+        txt, ch = set_xml_string_entry(txt, k, v)
+        str_changed = str_changed or ch
+    if str_changed:
         p.write_text(txt, encoding="utf-8")
         print("[5] Updated strings.xml")
 
-    # 6. menu_viewer.xml
+    # 5b. notifications.xml
+    p = install_dir / r"skins\default\xui\en\notifications.xml"
+    txt = p.read_text(encoding="utf-8")
+    orig_notif = txt
+    txt = re.sub(
+        r'(<notification\b[^>]*\bname="UpdateAvailable(?:Modal)?"[^>]*>\s*)\[APP_NAME\] \[VERSION\] is available\. You have \[CURRENT\]\.',
+        r"\1[APP_NAME] [VERSION] is available on GitHub.",
+        txt,
+        flags=re.DOTALL,
+    )
+    txt = re.sub(
+        r'(<notification\b[^>]*\bname="UpdateCheckUpToDate"[^>]*>\s*)You\'re up to date \(\[CURRENT\]\)\.',
+        r"\1[APP_NAME] is up to date.",
+        txt,
+        flags=re.DOTALL,
+    )
+    txt = re.sub(
+        r'(<notification\b[^>]*\bname="UpdateCheckFailed"[^>]*>\s*)Couldn\'t check for updates\. Please try again later, or see https://slipstreamviewer\.org/ for the newest version\.',
+        rf"\1Couldn't check for updates. Please try again later, or visit {DOG_RELEASES_URL} for the newest Dog Edition release.",
+        txt,
+        flags=re.DOTALL,
+    )
+    if txt != orig_notif:
+        p.write_text(txt, encoding="utf-8")
+        print("[5b] Updated notifications.xml")
+
+    # 6. menu_viewer.xml & 6b. menu_login.xml
     p = install_dir / r"skins\default\xui\en\menu_viewer.xml"
     txt = p.read_text(encoding="utf-8")
+    orig_mv = txt
     if 'name="AutoFishSpy"' not in txt:
         m = re.search(
             r'(        <menu_item_check\s+label="Freeze World".*?parameter="SlipstreamWorldFrozen"\s*/>\s*</menu_item_check>\n)',
@@ -139,8 +255,21 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None) -> int:
             '        </menu_item_check>\n'
         )
         txt = txt[: m.end()] + ins + txt[m.end() :]
-        p.write_text(txt, encoding="utf-8")
-        print("[6] Updated menu_viewer.xml")
+    for menu_path, idx_tag in [(install_dir / r"skins\default\xui\en\menu_viewer.xml", "[6]"), (install_dir / r"skins\default\xui\en\menu_login.xml", "[6b]")]:
+        cur_txt = txt if idx_tag == "[6]" else menu_path.read_text(encoding="utf-8")
+        new_txt = re.sub(
+            r'(<menu_item_call\b[^>]*\blabel=")Slipstream website("\s+name="Slipstream Website">\s*<menu_item_call\.on_click\s+function="Help\.OpenExternalURL"\s+parameter=")https://slipstreamviewer\.org/(")',
+            rf"\1Dog Edition GitHub &amp; Releases\2{DOG_RELEASES_URL}\3",
+            cur_txt,
+        )
+        new_txt = re.sub(
+            r'(<menu_item_call\b[^>]*\blabel=")Check for updates("\s+name="Check For Updates")',
+            r"\1Check for Dog Edition updates\2",
+            new_txt,
+        )
+        if new_txt != cur_txt or (idx_tag == "[6]" and new_txt != orig_mv):
+            menu_path.write_text(new_txt, encoding="utf-8")
+            print(f"{idx_tag} Updated {menu_path.name}")
 
     # 7. floater_quick_prefs.xml
     p = install_dir / r"skins\default\xui\en\floater_quick_prefs.xml"
@@ -378,6 +507,10 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None) -> int:
     txt = set_setting_value(txt, "PluginInstancesLow", "integer", "8")
     txt = set_setting_value(txt, "PluginInstancesNormal", "integer", "8")
     txt = set_setting_value(txt, "PluginInstancesTotal", "integer", "16")
+    txt = set_setting_value(txt, "UpdateCheckURLRelease", "string", DOG_FEED_URL)
+    txt = set_setting_value(txt, "UpdateCheckURLBeta", "string", DOG_FEED_URL)
+    txt = set_setting_value(txt, "UpdateCheckURLJetstream", "string", DOG_FEED_URL)
+    txt = set_setting_value(txt, "UpdateCheckFakeVersion", "string", feed_build)
 
     custom_defs = [
         ("FishingSpyEnabled", "Automatically trigger Ctrl+N (Cast) and Ctrl+X (Reel) gestures on [N-O] Fishing rod chat messages.", "Boolean", "integer", "0"),
@@ -424,8 +557,10 @@ def main() -> int:
                         help="Installed Slipstream Viewer directory (default: %%LOCALAPPDATA%%\\Programs\\Slipstream)")
     parser.add_argument("--backup-dir", type=Path, default=None,
                         help="Optional directory to save untouched originals before patching")
+    parser.add_argument("--dog-tag", default=DEFAULT_DOG_TAG,
+                        help="Dog Edition release tag (e.g. v1.7.0.34-dog.2)")
     args = parser.parse_args()
-    return apply_xui(args.install_dir, args.backup_dir)
+    return apply_xui(args.install_dir, args.backup_dir, args.dog_tag)
 
 
 if __name__ == "__main__":

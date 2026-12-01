@@ -4,24 +4,24 @@ Upstream Slipstream pushes Jetstream test builds pretty often. This repo is stru
 
 ---
 
-## Part 1: Updating your installed Windows viewer (15 seconds)
+## Part 1: Checking for & Installing Dog Edition Updates
 
-Close Slipstream first (Windows locks `slipstream_ngx.dll` and `llwebrtc.dll` while the viewer is running), then double-click:
+- **Inside Slipstream — Dog Edition:** Click **Help -> Check for Dog Edition updates** (or **Preferences -> Setup -> Check now**). The viewer checks `docs/update-feed.json` on this GitHub repository and opens the Dog Edition release/download page whenever a newer Dog Edition build (`v<version>-dog.<n>`) is live.
+- **One-click Windows updater (no Python needed):** Launch **Check for Dog Edition Updates** from your Start Menu folder or double-click `Update-Dog-Edition.bat` (`tools/update_dog_edition.ps1`). It checks GitHub Releases, verifies `SHA256SUMS`, and launches the latest `Slipstream_Dog-Edition_*_Setup.exe`.
+- **From this repo (`Update-Slipstream.bat`):** By default, `Update-Slipstream.bat` / `python tools\update_slipstream.py` now checks **Dog Edition GitHub Releases** too.
+
+### Maintainer Mode: Pulling a New Upstream Slipstream Drop (`--upstream`)
+
+Close Slipstream first, or let the updater park any locked DLLs in `%TEMP%`, then run:
 
 ```bat
-Update-Slipstream.bat
+python tools\update_slipstream.py --upstream
 ```
 
-Or run the Python script directly if you want flags:
-
-```bat
-python tools\update_slipstream.py
-```
-
-Here is what it does, in order:
-1. Checks Forgejo's releases API for the latest `Slipstream_*_Setup.exe` and compares it against your installed `build_data.json`.
-2. If a newer build is out, downloads the installer to `%TEMP%`, verifies its `SHA256` against upstream's `SHA256SUMS`, and runs it.
-3. Re-applies all 12 Dog Edition XUI/settings/icon changes via `tools/apply_custom_xui.py` and validates that every modified XML parses cleanly.
+Here is what `--upstream` does, in order:
+1. Checks upstream Forgejo's releases API for the latest `Slipstream_*_Setup.exe` and compares it against your installed `build_data.json`.
+2. If a newer upstream build is out, downloads the installer to `%TEMP%`, verifies its `SHA256` against upstream's `SHA256SUMS`, and runs it.
+3. Re-applies all Dog Edition XUI/settings/branding/icon changes via `tools/apply_custom_xui.py` and validates that every modified XML parses cleanly.
 4. Patches `llwebrtc.dll` via `tools/patch_llwebrtc_audio.py` so Bluetooth headsets stay in stereo Media mode.
 5. Runs `tools/resolve_viewer_symbols.py --verify` against the new `SlipstreamViewer.exe`:
    - **If all symbols match (or once `viewer_rvas.h` is updated):** rebuilds `slipstream_ngx.dll` (if missing or `--rebuild-dll` was passed) into `%APPDATA%\SlipstreamViewer\dlss\`.
@@ -30,8 +30,10 @@ Here is what it does, in order:
 
 ### Useful flags
 
-- **Just check if a new Jetstream build is out:**
+- **Just check if a new Dog Edition release is out:**
   `python tools\update_slipstream.py --check`
+- **Check if a new upstream Forgejo Jetstream build is out:**
+  `python tools\update_slipstream.py --upstream --check`
 - **I already ran Setup.exe manually — just put my patches back:**
   `python tools\update_slipstream.py --apply-only --rebuild-dll`
 - **Point to a specific NVIDIA DLSS SDK folder:**

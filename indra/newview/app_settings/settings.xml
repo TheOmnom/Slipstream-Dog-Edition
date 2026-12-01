@@ -29810,7 +29810,7 @@ newui:upload</string></map>
       <key>Type</key>
       <string>String</string>
       <key>Value</key>
-      <string>https://slipstreamviewer.org/update/release.json</string>
+      <string>https://raw.githubusercontent.com/TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json</string>
     </map>
     <key>UpdateCheckURLBeta</key>
     <map>
@@ -29821,7 +29821,7 @@ newui:upload</string></map>
       <key>Type</key>
       <string>String</string>
       <key>Value</key>
-      <string>https://slipstreamviewer.org/update/beta.json</string>
+      <string>https://raw.githubusercontent.com/TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json</string>
     </map>
     <key>UpdateCheckURLJetstream</key>
     <map>
@@ -29832,7 +29832,7 @@ newui:upload</string></map>
       <key>Type</key>
       <string>String</string>
       <key>Value</key>
-      <string>https://slipstreamviewer.org/update/jetstream.json</string>
+      <string>https://raw.githubusercontent.com/TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json</string>
     </map>
     <key>UpdateCheckFakeVersion</key>
     <map>
@@ -29843,7 +29843,7 @@ newui:upload</string></map>
       <key>Type</key>
       <string>String</string>
       <key>Value</key>
-      <string />
+      <string>1.7.0.3402</string>
     </map>
     <key>UpdaterWillingToTest</key>
     <map>

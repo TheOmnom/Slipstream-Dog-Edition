@@ -92,6 +92,7 @@ Section "${APP_NAME} (required)" SecMain
     CreateDirectory "$SMPROGRAMS\${APP_NAME}"
     CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\dog_edition.ico" 0
     CreateShortCut "$SMPROGRAMS\${APP_NAME}\Install NVIDIA DLSS DLLs.lnk" "$INSTDIR\Install-DLSS.bat" "" "$INSTDIR\dog_edition.ico" 0
+    CreateShortCut "$SMPROGRAMS\${APP_NAME}\Check for Dog Edition Updates.lnk" "$INSTDIR\Update-Dog-Edition.bat" "" "$INSTDIR\dog_edition.ico" 0
     CreateShortCut "$SMPROGRAMS\${APP_NAME}\Inventory Sorter.lnk" "$INSTDIR\tools\inventory-sorter\index.html" "" "$INSTDIR\dog_edition.ico" 0
     CreateShortCut "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk" "$INSTDIR\${UNINST_EXE}" "" "$INSTDIR\dog_edition.ico" 0
 

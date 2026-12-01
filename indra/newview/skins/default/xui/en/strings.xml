@@ -7,8 +7,8 @@
 
 	<!-- Default Args - these arguments will be replaced in all strings -->
 	<string name="SECOND_LIFE">Second Life</string>
-    <string name="APP_NAME">Slipstream</string>
-	<string name="CAPITALIZED_APP_NAME">SLIPSTREAM</string>
+    <string name="APP_NAME">Slipstream - Dog Edition</string>
+	<string name="CAPITALIZED_APP_NAME">SLIPSTREAM - DOG EDITION</string>
 	<string name="SECOND_LIFE_GRID">Second Life Grid</string>
 	<string name="SUPPORT_SITE">Second Life Support Portal</string>
 
@@ -20,12 +20,12 @@
 
 	<!-- about dialog/support string-->
 	<string name="AboutHeader">
-Brought to you by Sky Line. Copyright (C) 2026 Bluefast Studios.
+Slipstream - Dog Edition (community fork built on Slipstream by Sky Line / Bluefast Studios).
 
-[CHANNEL] [VIEWER_VERSION_0].[VIEWER_VERSION_1].[VIEWER_VERSION_2].[VIEWER_VERSION_3] ([ADDRESS_SIZE]bit) ([ARCHITECTURE])
+[CHANNEL] &#x2014; Dog Edition [VIEWER_VERSION_0].[VIEWER_VERSION_1].[VIEWER_VERSION_2].[VIEWER_VERSION_3] ([ADDRESS_SIZE]bit) ([ARCHITECTURE])
 [[VIEWER_RELEASE_NOTES_URL] [ReleaseNotes]]
-Source code: https://git.slipstreamviewer.org/sky_line/Slipstream
-Privacy: https://slipstreamviewer.org/privacy.html
+Dog Edition GitHub: https://github.com/TheOmnom/Slipstream-Dog-Edition
+Upstream Slipstream: https://git.slipstreamviewer.org/sky_line/Slipstream
 
 This software is not provided or supported by Linden Lab, the makers of Second Life.
 	</string>
@@ -152,7 +152,7 @@ Voice Server Version: [VOICE_VERSION]
 	<string name="AgniGridLabel">Second Life Main Grid (Agni)</string>
 	<string name="AditiGridLabel">Second Life Beta Test Grid (Aditi)</string>
 	
-	<string name="ViewerDownloadURL">https://git.slipstreamviewer.org/sky_line/Slipstream/releases</string>
+	<string name="ViewerDownloadURL">https://github.com/TheOmnom/Slipstream-Dog-Edition/releases</string>
 	<string name="LoginFailedViewerNotPermitted">
 The viewer you are using can no longer access Second Life. Please visit the following page to download a new viewer:
 http://secondlife.com/download
@@ -381,7 +381,7 @@ are allowed.
 
 	<string name="ReleaseNotes">Release Notes</string>
 	<!-- Always mark translate="false" for strings that are nothing but URLs, as they don't need translation. -->
-	<string name="RELEASE_NOTES_BASE_URL" translate="false">https://git.slipstreamviewer.org/sky_line/Slipstream/releases/tag/</string>
+	<string name="RELEASE_NOTES_BASE_URL" translate="false">https://github.com/TheOmnom/Slipstream-Dog-Edition/releases/tag/</string>
 
 	<!-- Indicates something is being loaded. Maybe should be merged with RetrievingData -->
 	<string name="LoadingData">Loading...</string>

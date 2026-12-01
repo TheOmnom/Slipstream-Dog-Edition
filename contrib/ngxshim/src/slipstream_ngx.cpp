@@ -18,6 +18,7 @@
 #include "max_dlss_toggle.h"
 #include "media_autoplay_split.h"
 #include "selection_beam_fix.h"
+#include "dog_branding.h"
 
 #include "nvsdk_ngx_vk.h"
 #include "nvsdk_ngx_helpers_vk.h"
@@ -833,6 +834,9 @@ SLIP_NR_API slip_nr_result SLIP_NR_CALL slip_nr_instance_extensions(const slip_n
     sel_beam::initSelectionBeamFix([](int lvl, const char* msg) {
         log(static_cast<slip_nr_log_level>(lvl), msg);
     });
+    dog_brand::initDogBranding([](int lvl, const char* msg) {
+        log(static_cast<slip_nr_log_level>(lvl), msg);
+    });
 #endif
     // Both features' extensions (union): either one alone is enough to go on.
     g_instNames.clear();
@@ -1271,6 +1275,7 @@ SLIP_NR_API void SLIP_NR_CALL slip_nr_shutdown(void)
     friend_glow::shutdownFriendIMGlow();
     mesh_autofill::shutdownMeshLodAutofill();
     max_dlss::shutdownMaxDlssToggle();
+    dog_brand::shutdownDogBranding();
 #endif
     if (g_init)
     {
