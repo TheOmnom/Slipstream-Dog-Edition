@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slipstream Inventory Sorter — Offline Visual Organizer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Global Drag-and-Drop File Overlay -->
+  <div id="fileDropOverlay" class="file-drop-overlay hidden">
+    <div class="file-drop-box">
+      <div class="file-drop-icon">📂</div>
+      <div class="file-drop-title">Drop Slipstream Export (.txt) or Session (.json)</div>
+      <div class="file-drop-sub">Loaded 100% locally in your browser — nothing leaves your PC</div>
+    </div>
+  </div>
+
+  <!-- Top Application Toolbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-logo">⚡</span>
+        <div class="brand-text">
+          <h1>Slipstream Inventory Sorter</h1>
+          <span id="inventoryStats" class="stats-pill">No inventory loaded</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <button id="btnLoadExport" class="btn btn-secondary" title="Paste export text or load ssexport.txt">
+        📥 Load / Paste Export
+      </button>
+      <div class="toolbar-sep"></div>
+      <button id="btnUndo" class="btn btn-icon" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+      <button id="btnRedo" class="btn btn-icon" title="Redo (Ctrl+Y)" disabled>↷ Redo</button>
+      <div class="toolbar-sep"></div>
+      <button id="btnSaveSession" class="btn btn-secondary" title="Save current tree & edits as .json" disabled>💾 Save Session</button>
+      <button id="btnLoadSession" class="btn btn-secondary" title="Resume a saved .json session">📂 Resume</button>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btnViewTrash" class="btn btn-danger-ghost" title="View items staged for TRASH" disabled>
+        🗑 Trash <span id="trashBadge" class="badge badge-muted">0</span>
+      </button>
+      <button id="btnExportScript" class="btn btn-primary" title="Compile & copy batched Slipstream Scripted Input" disabled>
+        📜 Export Script <span id="changesBadge" class="badge badge-accent">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Empty Welcome State -->
+    <section id="welcomeScreen" class="welcome-screen">
+      <div class="welcome-card">
+        <div class="welcome-icon">🗂️</div>
+        <h2>Slipstream Visual Inventory Organizer</h2>
+        <p class="welcome-desc">
+          Paste the text from Slipstream's <strong>Copy Full Tree</strong> / <strong>Copy Folders</strong> button (or open <code>ssexport.txt</code>), visually create folders, drag-and-drop, multi-select, move, and trash — then export clean, batched <strong>Scripted Input</strong> ready to paste right back into Slipstream.
+        </p>
+
+        <div class="welcome-actions">
+          <button id="btnWelcomeFile" class="btn btn-primary btn-lg">📂 Open Export File (.txt)</button>
+          <button id="btnWelcomePaste" class="btn btn-secondary btn-lg">📋 Paste Export Text</button>
+          <button id="btnWelcomeSession" class="btn btn-secondary btn-lg">🔁 Resume Saved Session (.json)</button>
+        </div>
+
+        <div class="welcome-tips">
+          <div class="tip"><strong>100% Offline & Fast:</strong> Handles 30,000+ items smoothly with virtual scrolling.</div>
+          <div class="tip"><strong>[SYSTEM] Protected:</strong> System folders can't be moved or trashed; pin any folder as Do-Not-Touch.</div>
+          <div class="tip"><strong>Smart Batching:</strong> Splits large sorts into numbered steps with 1-click Copy & Done tracking.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dual-Pane Organizer (shown once loaded) -->
+    <section id="organizerLayout" class="organizer-layout hidden">
+      <!-- LEFT PANE: Folder Tree -->
+      <aside id="leftPane" class="pane left-pane">
+        <div class="pane-header">
+          <div class="pane-title-row">
+            <span class="pane-title">Folders</span>
+            <div class="pane-header-btns">
+              <button id="btnNewRootFolder" class="btn btn-xs btn-secondary" title="Create new top-level folder">+ Folder</button>
+              <button id="btnExpandAll" class="btn btn-xs btn-ghost" title="Expand all folders">⊞</button>
+              <button id="btnCollapseAll" class="btn btn-xs btn-ghost" title="Collapse all folders">⊟</button>
+            </div>
+          </div>
+          <div class="tree-search-row">
+            <input id="treeSearchInput" type="text" class="input input-sm" placeholder="Filter folders..." autocomplete="off" />
+            <label class="mini-check" title="Show only new or moved folders">
+              <input id="chkTreeModifiedOnly" type="checkbox" />
+              <span>Changed</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Virtualized Folder Tree Viewport -->
+        <div id="treeViewport" class="virtual-viewport tree-viewport" tabindex="0">
+          <div id="treeSpacer" class="virtual-spacer"></div>
+          <div id="treeRows" class="virtual-rows"></div>
+        </div>
+
+        <div class="pane-footer">
+          <span id="treeStatus" class="muted-text">0 folders</span>
+          <span class="muted-text">Drop items/folders here to move</span>
+        </div>
+      </aside>
+
+      <!-- Resizable Splitter -->
+      <div id="paneSplitter" class="pane-splitter" title="Drag to resize"></div>
+
+      <!-- RIGHT PANE: Contents & Search -->
+      <section class="pane right-pane">
+        <!-- Breadcrumb & Folder Action Bar -->
+        <div class="breadcrumb-bar">
+          <div id="breadcrumbs" class="breadcrumbs"></div>
+          <div class="folder-actions">
+            <button id="btnNewSubfolder" class="btn btn-sm btn-secondary" title="Create new subfolder in current folder (N)">+ New Subfolder</button>
+            <button id="btnMoveSelected" class="btn btn-sm btn-accent" title="Move selected items/folders (M)" disabled>➜ Move To…</button>
+            <button id="btnTrashSelected" class="btn btn-sm btn-danger" title="Stage selected items/folders for TRASH (Del)" disabled>🗑 Trash</button>
+            <button id="btnRevertSelected" class="btn btn-sm btn-ghost hidden" title="Revert selected changes back to original location">↺ Revert</button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="filter-bar">
+          <div class="search-box-wrap">
+            <span class="search-icon">🔍</span>
+            <input id="listSearchInput" type="text" class="input search-input" placeholder="Search name or path… (Ctrl+F)" autocomplete="off" />
+            <button id="btnClearSearch" class="btn-clear hidden" title="Clear search">✕</button>
+          </div>
+
+          <select id="selSearchScope" class="select" title="Search scope">
+            <option value="folder">This Folder</option>
+            <option value="subtree">This Subtree</option>
+            <option value="all">Entire Inventory</option>
+          </select>
+
+          <select id="selKindFilter" class="select" title="Entry kind">
+            <option value="all">Folders & Items</option>
+            <option value="folders">Folders Only</option>
+            <option value="items">Items Only</option>
+            <option value="modified">Modified Only</option>
+          </select>
+
+          <select id="selTypeFilter" class="select" title="Second Life asset type">
+            <option value="all">All Types</option>
+          </select>
+
+          <label class="mini-check" title="Use Regular Expression search">
+            <input id="chkRegexSearch" type="checkbox" />
+            <span>Regex</span>
+          </label>
+
+          <label class="mini-check" title="Exclude Trash and protected folders from search results">
+            <input id="chkHideProtected" type="checkbox" />
+            <span>Hide Protected</span>
+          </label>
+        </div>
+
+        <!-- Selection Info Strip -->
+        <div class="list-header-bar">
+          <div class="col-check">
+            <input id="chkSelectAllVisible" type="checkbox" title="Select all visible rows (Ctrl+A)" />
+          </div>
+          <div class="col-name sortable" data-sort="name">Name</div>
+          <div class="col-type sortable" data-sort="type">Type</div>
+          <div class="col-loc sortable" data-sort="path">Location / Status</div>
+          <div class="col-actions">Actions</div>
+        </div>
+
+        <!-- Virtualized Item/Folder List Viewport -->
+        <div id="listViewport" class="virtual-viewport list-viewport" tabindex="0">
+          <div id="listSpacer" class="virtual-spacer"></div>
+          <div id="listRows" class="virtual-rows"></div>
+          <div id="listEmptyState" class="empty-list-state hidden">
+            No matching folders or items here.
+          </div>
+        </div>
+
+        <!-- Bottom Status & Recent Destinations Bar -->
+        <div class="pane-footer right-footer">
+          <div class="footer-left">
+            <span id="listStatus" class="muted-text">0 entries</span>
+            <span id="selectionStatus" class="selection-pill hidden">0 selected</span>
+          </div>
+          <div id="quickDropTargets" class="quick-targets">
+            <span class="muted-text">Quick Move:</span>
+            <span id="quickTargetsList" class="quick-targets-list"></span>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Context Menu -->
+  <div id="contextMenu" class="context-menu hidden"></div>
+
+  <!-- Hidden File Inputs -->
+  <input id="fileInputExport" type="file" accept=".txt,.log,text/plain" class="hidden" />
+  <input id="fileInputSession" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- MODAL: Load / Paste Export -->
+  <div id="modalLoadExport" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>📥 Load Slipstream Inventory Export</h3>
+        <button class="modal-close" data-close="modalLoadExport">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="load-file-row">
+          <button id="btnPickExportFile" class="btn btn-primary">📂 Choose Export File (ssexport.txt)</button>
+          <span class="muted-text">or paste the clipboard output from Slipstream's <strong>Copy Full Tree</strong> / <strong>Copy Folders</strong> below:</span>
+        </div>
+        <textarea id="txtPasteExport" class="textarea mono" rows="12" placeholder="# Slipstream Inventory Tree Export — Scope: My Inventory&#10;F ... | Objects [SYSTEM]&#10;I ... | Object | ..."></textarea>
+        <div id="loadErrorMsg" class="error-banner hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted-text">Tip: For 3+ MB files, "Choose Export File" is instant and avoids browser paste lag.</span>
+        <div class="modal-footer-btns">
+          <button class="btn btn-ghost" data-close="modalLoadExport">Cancel</button>
+          <button id="btnParsePasted" class="btn btn-primary">Parse & Open Inventory</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: New Folder -->
+  <div id="modalNewFolder" class="modal-backdrop hidden">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>📁 Create New Folder</h3>
+        <button class="modal-close" data-close="modalNewFolder">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label class="field-label">Parent Folder</label>
+          <div id="newFolderParentLabel" class="readonly-pill">My Inventory</div>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="inpNewFolderName">Folder Name (or nested path like <code>Sub / Child</code>)</label>
+          <input id="inpNewFolderName" type="text" class="input" placeholder="e.g. 07 - Extras  or  Clothing / Jackets" autocomplete="off" />
+          <div class="field-hint">Tip: Use <code>/</code> to create nested subfolders in one step. Don't use <code>\</code>.</div>
+        </div>
+        <div id="newFolderError" class="error-banner hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close="modalNewFolder">Cancel</button>
+        <button id="btnConfirmNewFolder" class="btn btn-primary">Create Folder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Move To Destination Picker -->
+  <div id="modalMoveTo" class="modal-backdrop hidden">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h3 id="moveModalTitle">➜ Move Selected Items</h3>
+        <button class="modal-close" data-close="modalMoveTo">✕</button>
+      </div>
+      <div class="modal-body">
+        <input id="inpMoveSearch" type="text" class="input" placeholder="Type destination folder name or new path (e.g. Winter Wolf / New Sub)..." autocomplete="off" />
+        <div id="moveCreateHint" class="move-create-row hidden">
+          <button id="btnMoveCreateAndGo" class="btn btn-sm btn-secondary"></button>
+        </div>
+        <div id="moveRecentSection" class="move-section hidden">
+          <div class="move-section-title">Recent Destinations</div>
+          <div id="moveRecentList" class="dest-list"></div>
+        </div>
+        <div class="move-section">
+          <div class="move-section-title">Matching Folders</div>
+          <div id="moveResultsList" class="dest-list dest-list-scroll"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="muted-text">↑/↓ to choose, Enter to move</span>
+        <button class="btn btn-ghost" data-close="modalMoveTo">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Virtual Trash Drawer -->
+  <div id="modalTrash" class="modal-backdrop hidden">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h3>🗑 Staged for TRASH (Reversible in SL)</h3>
+        <button class="modal-close" data-close="modalTrash">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text" style="margin-top:0">
+          These folders and items will emit <code>TRASH &lt;uuid&gt;</code> in your script (moving them to Second Life's Trash folder). Restore any entry here to cancel.
+        </p>
+        <div id="trashList" class="trash-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnRestoreAllTrash" class="btn btn-secondary">↺ Restore All</button>
+        <button class="btn btn-primary" data-close="modalTrash">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Export Batched Script -->
+  <div id="modalExport" class="modal-backdrop hidden">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <h3>📜 Export Slipstream Scripted Input</h3>
+        <button class="modal-close" data-close="modalExport">✕</button>
+      </div>
+      <div class="modal-body export-modal-body">
+        <!-- Export Controls Bar -->
+        <div class="export-controls">
+          <div class="export-control-group">
+            <label for="selBatchSize">Max actions per batch:</label>
+            <select id="selBatchSize" class="select">
+              <option value="50">50 / batch</option>
+              <option value="100">100 / batch</option>
+              <option value="200" selected>200 / batch (Recommended)</option>
+              <option value="300">300 / batch</option>
+              <option value="500">500 / batch</option>
+              <option value="1000">1,000 / batch</option>
+              <option value="0">All in 1 script</option>
+            </select>
+          </div>
+
+          <label class="mini-check">
+            <input id="chkIncludeComments" type="checkbox" checked />
+            <span>Include # item name comments</span>
+          </label>
+
+          <label class="mini-check" title="Use UUID for all existing destination folders instead of path (safest when duplicate folder names exist)">
+            <input id="chkUuidDestinations" type="checkbox" />
+            <span>Force UUID destinations for existing folders</span>
+          </label>
+
+          <div class="export-summary-pills" id="exportSummaryPills"></div>
+        </div>
+
+        <div id="exportWarnings" class="warning-banner hidden"></div>
+
+        <!-- Tabs: Batched Output vs Review Changes -->
+        <div class="export-tabs">
+          <button id="tabExportBatches" class="export-tab active">📦 Batches / Steps</button>
+          <button id="tabExportReview" class="export-tab">🔍 Review & Revert Changes</button>
+        </div>
+
+        <!-- Batches View -->
+        <div id="exportBatchesView" class="export-view">
+          <div id="batchSidebar" class="batch-sidebar"></div>
+          <div class="batch-preview-pane">
+            <div class="batch-preview-header">
+              <div>
+                <strong id="activeBatchTitle">Batch 1</strong>
+                <span id="activeBatchMeta" class="muted-text"></span>
+              </div>
+              <div class="batch-preview-actions">
+                <label class="done-toggle">
+                  <input id="chkActiveBatchDone" type="checkbox" />
+                  <span>Mark Applied</span>
+                </label>
+                <button id="btnCopyActiveBatch" class="btn btn-primary btn-sm">📋 Copy Batch</button>
+                <button id="btnDownloadActiveBatch" class="btn btn-secondary btn-sm">⬇ Download .txt</button>
+              </div>
+            </div>
+            <textarea id="txtBatchOutput" class="textarea mono batch-textarea" readonly></textarea>
+          </div>
+        </div>
+
+        <!-- Review Changes View -->
+        <div id="exportReviewView" class="export-view hidden">
+          <div id="reviewChangesList" class="review-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div class="muted-text">
+          Paste each batch into Slipstream → <strong>Organize Folder</strong> (open on <strong>My Inventory</strong>) → <strong>Scripted Input</strong> tab → <strong>Run Script</strong>.
+        </div>
+        <div class="modal-footer-btns">
+          <button id="btnCopyAllScript" class="btn btn-secondary">📋 Copy Entire Script</button>
+          <button id="btnDownloadAllScript" class="btn btn-secondary">⬇ Download Full .txt</button>
+          <button class="btn btn-primary" data-close="modalExport">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="parser.js"></script>
+  <script src="compiler.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
