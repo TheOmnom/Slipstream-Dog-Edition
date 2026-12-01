@@ -4193,8 +4193,14 @@ void LLViewerMediaImpl::setTextureID(LLUUID id)
 bool LLViewerMediaImpl::isAutoPlayable(bool is_hud_attachment) const
 {
     static LLCachedControl<bool> hud_auto_play(gSavedSettings, "MediaAutoPlayHuds", true);
+    static LLCachedControl<bool> prim_auto_play(gSavedSettings, "SlipstreamAutoPlayPrimMedia", false);
+    const bool is_hud = is_hud_attachment || isAttachedToHUD();
+    if (!is_hud && !isParcelMedia() && !getUsedInUI() && !prim_auto_play)
+    {
+        return false;
+    }
     return (mMediaAutoPlay &&
-            ((gSavedSettings.getS32("ParcelMediaAutoPlayEnable") != 0) || (hud_auto_play && (is_hud_attachment || isAttachedToHUD()))) &&
+            ((gSavedSettings.getS32("ParcelMediaAutoPlayEnable") != 0) || (hud_auto_play && is_hud)) &&
             gSavedSettings.getBOOL("MediaTentativeAutoPlay"));
 }
 

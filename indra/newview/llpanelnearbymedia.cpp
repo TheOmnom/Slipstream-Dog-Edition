@@ -84,10 +84,15 @@ LLPanelNearByMedia::LLPanelNearByMedia()
       mMoreLessBtn(NULL)
 {
     // This is just an initial value, mParcelAudioAutoStart does not affect ParcelMediaAutoPlayEnable
-    mParcelAudioAutoStart = gSavedSettings.getS32("ParcelMediaAutoPlayEnable") != 0
+    mParcelAudioAutoStart = (gSavedSettings.getS32("ParcelMediaAutoPlayEnable") != 0
+                             || gSavedSettings.getBOOL("SlipstreamAutoPlayMusic"))
                             && gSavedSettings.getBOOL("MediaTentativeAutoPlay");
 
     gSavedSettings.getControl("ParcelMediaAutoPlayEnable")->getSignal()->connect(boost::bind(&LLPanelNearByMedia::handleMediaAutoPlayChanged, this, _2));
+    if (LLControlVariable* music_ctrl = gSavedSettings.getControl("SlipstreamAutoPlayMusic"))
+    {
+        music_ctrl->getSignal()->connect(boost::bind(&LLPanelNearByMedia::handleMediaAutoPlayChanged, this, _2));
+    }
 
     mCommitCallbackRegistrar.add("MediaListCtrl.EnableAll",     boost::bind(&LLPanelNearByMedia::onClickEnableAll, this));
     mCommitCallbackRegistrar.add("MediaListCtrl.DisableAll",        boost::bind(&LLPanelNearByMedia::onClickDisableAll, this));
@@ -196,9 +201,9 @@ bool LLPanelNearByMedia::postBuild()
 
 void LLPanelNearByMedia::handleMediaAutoPlayChanged(const LLSD& newvalue)
 {
-    // update mParcelAudioAutoStartMode if "ParcelMediaAutoPlayEnable" changes
+    // update mParcelAudioAutoStartMode if "ParcelMediaAutoPlayEnable" or "SlipstreamAutoPlayMusic" changes
     S32 value = gSavedSettings.getS32("ParcelMediaAutoPlayEnable");
-    mParcelAudioAutoStart = value != 0
+    mParcelAudioAutoStart = (value != 0 || gSavedSettings.getBOOL("SlipstreamAutoPlayMusic"))
                             && gSavedSettings.getBOOL("MediaTentativeAutoPlay");
 
     LLViewerParcelAskPlay *inst = LLViewerParcelAskPlay::getInstance();

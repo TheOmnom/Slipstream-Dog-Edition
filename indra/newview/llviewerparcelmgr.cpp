@@ -2253,14 +2253,16 @@ void LLViewerParcelMgr::optionallyStartMusic(const std::string &music_url, const
     if (streaming_music)
     {
         static LLCachedControl<S32> autoplay_mode(gSavedSettings, "ParcelMediaAutoPlayEnable", 1);
+        static LLCachedControl<bool> autoplay_music(gSavedSettings, "SlipstreamAutoPlayMusic", true);
         static LLCachedControl<bool> tentative_autoplay(gSavedSettings, "MediaTentativeAutoPlay", true);
+        const S32 effective_mode = (autoplay_mode == 0 && autoplay_music) ? 1 : (S32)autoplay_mode;
         // only play music when you enter a new parcel if the UI control for this
         // was not *explicitly* stopped by the user. (part of SL-4878)
         LLPanelNearByMedia* nearby_media_panel = gStatusBar ? gStatusBar->getNearbyMediaPanel() : NULL;
         LLViewerAudio* viewer_audio = LLViewerAudio::getInstance();
 
         // ask mode //todo constants
-        if (autoplay_mode == 2)
+        if (effective_mode == 2)
         {
             // if user set media to play - ask
             if ((nearby_media_panel && nearby_media_panel->getParcelAudioAutoStart())
@@ -2293,7 +2295,7 @@ void LLViewerParcelMgr::optionallyStartMusic(const std::string &music_url, const
                   && nearby_media_panel->getParcelAudioAutoStart())
                   // or they have expressed no opinion in the UI, but have autoplay on...
                  || (!nearby_media_panel
-                     && autoplay_mode == 1
+                     && effective_mode == 1
                      && tentative_autoplay))
         {
             LL_INFOS("ParcelMgr") << "Starting parcel music " << music_url << LL_ENDL;

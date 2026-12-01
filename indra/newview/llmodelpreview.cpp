@@ -3027,7 +3027,7 @@ void LLModelPreview::lookupLODModelFiles(S32 lod)
     LLStringUtil::toLower(lod_filename_lower);
 
     // Check for each supported file extension
-    std::vector<std::string> supported_exts = { ".dae", ".fbx", ".gltf", ".glb" };
+    std::vector<std::string> supported_exts = { ".glb", ".gltf", ".dae", ".fbx" };
     std::string found_ext;
     std::string::size_type ext_pos = std::string::npos;
 
@@ -3044,18 +3044,147 @@ void LLModelPreview::lookupLODModelFiles(S32 lod)
 
     if (ext_pos != std::string::npos)
     {
-        // Replace extension with LOD suffix + original extension
-        std::string lod_file_to_check = stripSuffix(lod_filename.substr(0, ext_pos))
-            + getLodSuffix(next_lod) + lod_filename.substr(ext_pos);
+        const std::string stem = lod_filename.substr(0, ext_pos);
+        const std::string orig_ext = lod_filename.substr(ext_pos);
+        const std::string dir_part = gDirUtilp->getDirName(lod_filename);
+        std::string stem_lower = stem;
+        LLStringUtil::toLower(stem_lower);
 
-        if (gDirUtilp->fileExists(lod_file_to_check))
+        // Strip standard and creator LOD/PHYS suffixes case-insensitively
+        std::string clean_stem = stripSuffix(stem);
+        bool is_lod0_high = false;
+        if (clean_stem == stem)
+        {
+            static const char* const kHighTags[] = {
+                "_high", "-high", " high", "_hi", "-hi", " hi", "_lod3", "-lod3", "_lod0", "-lod0"
+            };
+            for (const char* tag : kHighTags)
+            {
+                const size_t tlen = strlen(tag);
+                if (stem_lower.size() > tlen && stem_lower.compare(stem_lower.size() - tlen, tlen, tag) == 0)
+                {
+                    clean_stem = stem.substr(0, stem.size() - tlen);
+                    is_lod0_high = (strstr(tag, "lod0") != nullptr);
+                    break;
+                }
+            }
+        }
+
+        // Candidate suffix tokens ordered by priority
+        std::vector<std::string> tokens;
+        const std::string primary_suffix = getLodSuffix(next_lod);
+        if (!primary_suffix.empty())
+        {
+            std::string tok = (primary_suffix[0] == '_') ? primary_suffix.substr(1) : primary_suffix;
+            tokens.push_back(tok);
+        }
+        switch (next_lod)
+        {
+        case LLModel::LOD_MEDIUM:
+            if (is_lod0_high) tokens.insert(tokens.end(), { "LOD1", "MED", "MEDIUM", "LOD2" });
+            else              tokens.insert(tokens.end(), { "MED", "MEDIUM", "LOD2" });
+            break;
+        case LLModel::LOD_LOW:
+            if (is_lod0_high) tokens.insert(tokens.end(), { "LOD2", "LOW", "LOD1" });
+            else              tokens.insert(tokens.end(), { "LOW", "LOD1" });
+            break;
+        case LLModel::LOD_IMPOSTOR:
+            if (is_lod0_high) tokens.insert(tokens.end(), { "LOD3", "LOWEST", "IMPOSTOR", "LOD0" });
+            else              tokens.insert(tokens.end(), { "LOWEST", "LOD0", "IMPOSTOR" });
+            break;
+        case LLModel::LOD_PHYSICS:
+            tokens.insert(tokens.end(), { "PHYS", "PHYSICS", "COL", "COLLISION", "HULL" });
+            break;
+        default:
+            break;
+        }
+
+        std::vector<std::string> ext_order = { orig_ext };
+        for (const auto& ext : supported_exts)
+        {
+            std::string ext_l = ext;
+            std::string orig_l = orig_ext;
+            LLStringUtil::toLower(orig_l);
+            if (ext_l != orig_l)
+            {
+                ext_order.push_back(ext_l);
+            }
+        }
+
+        std::string found_file;
+        const std::string exact_cand = clean_stem + primary_suffix + orig_ext;
+        if (!primary_suffix.empty() && gDirUtilp->fileExists(exact_cand))
+        {
+            found_file = exact_cand;
+        }
+        else
+        {
+            for (const std::string& ext : ext_order)
+            {
+                for (const std::string& tok : tokens)
+                {
+                    std::string tok_lower = tok;
+                    LLStringUtil::toLower(tok_lower);
+                    for (char sep : { '_', '-', ' ' })
+                    {
+                        for (const std::string& variant : { tok, tok_lower })
+                        {
+                            std::string cand = clean_stem + sep + variant + ext;
+                            if (cand != lod_filename && gDirUtilp->fileExists(cand))
+                            {
+                                found_file = cand;
+                                break;
+                            }
+                        }
+                        if (!found_file.empty()) break;
+                    }
+                    if (!found_file.empty()) break;
+                }
+                if (!found_file.empty()) break;
+            }
+        }
+
+        // Fallback: standalone token files in same directory (e.g. high.glb -> med.glb, phys.glb)
+        if (found_file.empty() && !dir_part.empty())
+        {
+            std::string fname_stem = gDirUtilp->getBaseFileName(lod_filename, true);
+            std::string fname_lower = fname_stem;
+            LLStringUtil::toLower(fname_lower);
+            const bool is_standalone_high = (fname_lower == "high" || fname_lower == "hi"
+                                             || fname_lower == "lod3" || fname_lower == "lod0");
+            if (is_standalone_high || clean_stem.empty())
+            {
+                const std::string sep_dir = dir_part + gDirUtilp->getDirDelimiter();
+                for (const std::string& ext : ext_order)
+                {
+                    for (const std::string& tok : tokens)
+                    {
+                        std::string tok_lower = tok;
+                        LLStringUtil::toLower(tok_lower);
+                        for (const std::string& variant : { tok_lower, tok })
+                        {
+                            std::string cand = sep_dir + variant + ext;
+                            if (cand != lod_filename && gDirUtilp->fileExists(cand))
+                            {
+                                found_file = cand;
+                                break;
+                            }
+                        }
+                        if (!found_file.empty()) break;
+                    }
+                    if (!found_file.empty()) break;
+                }
+            }
+        }
+
+        if (!found_file.empty())
         {
             LLFloaterModelPreview* fmp = LLFloaterModelPreview::sInstance;
             if (fmp)
             {
                 fmp->setCtrlLoadFromFile(next_lod);
             }
-            loadModel(lod_file_to_check, next_lod);
+            loadModel(found_file, next_lod);
         }
         else
         {
