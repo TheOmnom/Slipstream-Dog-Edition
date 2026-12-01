@@ -306,7 +306,8 @@ def github_api(method: str, url: str, token: str, payload: dict | None = None) -
         },
     )
     with urllib.request.urlopen(req, timeout=60) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        body = resp.read().decode("utf-8").strip()
+        return json.loads(body) if body else {}
 
 
 def release_notes_md(tag: str, version: str) -> str:
