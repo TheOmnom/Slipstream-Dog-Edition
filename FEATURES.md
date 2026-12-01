@@ -48,7 +48,7 @@ Open any IM window and look right next to the chat search button:
   - Short filler like `"ok"`, `"haha"`, or emojis won't clobber the detected language.
   - Even if they messaged you *before* you toggled `Translate` on, clicking `Lang Match: On` catches up on the incoming language in the background.
   - Turning `Lang Match: Off` goes back to your default configured **Outgoing Language**.
-- **Gear button:** Opens the settings dialog for your Gemini API key (stored locally in `%APPDATA%\SlipstreamViewer\chat_translator.ini`, never committed to git) and default outgoing language.
+- **Gear button:** Opens the settings dialog for your Gemini API key (stored locally in `%APPDATA%\SlipstreamViewer\gemini_translate.ini`, never committed to git), default outgoing/incoming languages, and **Translation Model** selector (`gemini-3.5-flash-lite` default for busy clubs up through `gemini-4-neon`). Outgoing messages run on a dedicated fast-lane thread with HTTP keep-alive and automatic fast-model failover, backed by a parallel incoming worker pool so heavy club chat won't stall your replies.
 
 ---
 

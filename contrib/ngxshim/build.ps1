@@ -96,7 +96,15 @@ try {
         $tmp = Join-Path $OutputDir (".$name." + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.tmp')
         try {
             Copy-Item -LiteralPath $src -Destination $tmp -Force
-            Move-Item -LiteralPath $tmp -Destination $dest -Force
+            try {
+                Move-Item -LiteralPath $tmp -Destination $dest -Force -ErrorAction Stop
+            } catch {
+                if (Test-Path -LiteralPath $dest) {
+                    $parked = Join-Path ([IO.Path]::GetTempPath()) ("slipstream-inuse-" + [Guid]::NewGuid().ToString('N').Substring(0, 8) + "-$name")
+                    Move-Item -LiteralPath $dest -Destination $parked -Force -ErrorAction Stop
+                }
+                Move-Item -LiteralPath $tmp -Destination $dest -Force -ErrorAction Stop
+            }
         } catch {
             Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
             Fail "could not install $name into $OutputDir ($($_.Exception.Message)). If the viewer is running, close it and run this again."

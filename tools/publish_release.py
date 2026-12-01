@@ -57,7 +57,7 @@ RUNTIME_FILES = [
 ]
 
 FORBIDDEN_NAME_RE = re.compile(
-    r"^(nvngx_dlss.*\.dll|chat_translator\.ini|max_dlss_prev\.ini|.*\.(bak.*|old.*|dmp|tsv|key)|.*running.*)$",
+    r"^(nvngx_dlss.*\.dll|chat_translator\.ini|gemini_translate.*\.ini|max_dlss_prev\.ini|.*\.(bak.*|old.*|dmp|tsv|key)|.*running.*)$",
     re.IGNORECASE,
 )
 
