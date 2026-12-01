@@ -59,7 +59,26 @@ if(NOT DLSS_SDK_VERSION)
   set(DLSS_SDK_VERSION "unknown")
 endif()
 
-add_library(slipstream_ngx SHARED src/slipstream_ngx.cpp include/slipstream_ngx.h)
+add_library(slipstream_ngx SHARED
+  src/slipstream_ngx.cpp
+  src/viewer_rvas.h
+  src/inventory_organizer.cpp
+  src/inventory_organizer.h
+  src/folder_exporter.cpp
+  src/folder_exporter.h
+  src/chat_translator.cpp
+  src/chat_translator.h
+  src/friend_im_glow.cpp
+  src/friend_im_glow.h
+  src/mesh_lod_autofill.cpp
+  src/mesh_lod_autofill.h
+  src/max_dlss_toggle.cpp
+  src/max_dlss_toggle.h
+  src/media_autoplay_split.cpp
+  src/media_autoplay_split.h
+  src/selection_beam_fix.cpp
+  src/selection_beam_fix.h
+  include/slipstream_ngx.h)
 set_target_properties(slipstream_ngx PROPERTIES
   CXX_STANDARD 17
   CXX_STANDARD_REQUIRED ON

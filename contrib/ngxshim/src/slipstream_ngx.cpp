@@ -11,6 +11,13 @@
  */
 #define SLIP_NR_BUILDING_LIBRARY 1
 #include "slipstream_ngx.h"
+#include "inventory_organizer.h"
+#include "chat_translator.h"
+#include "friend_im_glow.h"
+#include "mesh_lod_autofill.h"
+#include "max_dlss_toggle.h"
+#include "media_autoplay_split.h"
+#include "selection_beam_fix.h"
 
 #include "nvsdk_ngx_vk.h"
 #include "nvsdk_ngx_helpers_vk.h"
@@ -26,6 +33,8 @@
 #ifdef _WIN32
 #  define WIN32_LEAN_AND_MEAN
 #  include <windows.h>
+#  include <atomic>
+#  include <thread>
 #endif
 
 #include <cstdarg>
@@ -377,6 +386,399 @@ NVSDK_NGX_Resource_VK* wrap(const slip_nr_image& im, NVSDK_NGX_Resource_VK& stor
     storage = NVSDK_NGX_Create_ImageView_Resource_VK(im.view, im.image, r, im.format, im.width, im.height, writable);
     return &storage;
 }
+
+#if defined(_WIN32)
+// ============================================================================
+// Built-in [N-O] Fishing Spy for Slipstream Viewer
+// Controlled by the 'FishingSpyEnabled' setting (Toolbar button / Quick Prefs / World menu).
+// ============================================================================
+struct SLStringView
+{
+    const char* data;
+    size_t      size;
+};
+typedef bool (__fastcall *PFN_LLControlGroup_getBOOL)(void* this_ptr, const SLStringView* name);
+typedef bool (__cdecl *PFN_SDL_PushEvent)(void* event);
+typedef void** (__cdecl *PFN_SDL_GetWindows)(int* count);
+typedef uint32_t (__cdecl *PFN_SDL_GetWindowID)(void* window);
+typedef void (__cdecl *PFN_SDL_free)(void* mem);
+typedef uint64_t (__cdecl *PFN_SDL_GetTicksNS)(void);
+
+struct FishingSDLKeyboardEvent
+{
+    uint32_t type;       // 0x300 = SDL_EVENT_KEY_DOWN, 0x301 = SDL_EVENT_KEY_UP
+    uint32_t reserved;
+    uint64_t timestamp;
+    uint32_t windowID;
+    uint32_t which;
+    uint32_t scancode;   // 17 = SDL_SCANCODE_N, 27 = SDL_SCANCODE_X
+    uint32_t key;        // 'n' (0x6e) or 'x' (0x78)
+    uint16_t mod;        // 0x0040 = SDL_KMOD_LCTRL
+    uint16_t raw;
+    uint8_t  down;
+    uint8_t  repeat;
+    uint8_t  padding[128 - 38];
+};
+
+std::once_flag           g_fishingOnce;
+std::atomic<bool>        g_fishingStop{false};
+std::atomic<uintptr_t>   g_pFishingCtrl{0};
+uint64_t                 g_fishingStartTick = 0;
+void*                    g_pSavedSettings = nullptr;
+PFN_LLControlGroup_getBOOL g_fnGetBOOL = nullptr;
+
+bool resolveViewerSettingsSEH()
+{
+    __try
+    {
+        uint8_t* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+        if (!base) return false;
+        auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
+        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+        if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+
+        uint8_t *rdataStart = nullptr, *rdataEnd = nullptr;
+        uint8_t *dataStart = nullptr, *dataEnd = nullptr;
+        auto* sec = IMAGE_FIRST_SECTION(nt);
+        for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i)
+        {
+            char name[9] = {};
+            std::memcpy(name, sec[i].Name, 8);
+            if (std::strcmp(name, ".rdata") == 0)
+            {
+                rdataStart = base + sec[i].VirtualAddress;
+                rdataEnd   = rdataStart + sec[i].Misc.VirtualSize;
+            }
+            else if (std::strcmp(name, ".data") == 0)
+            {
+                dataStart = base + sec[i].VirtualAddress;
+                dataEnd   = dataStart + sec[i].Misc.VirtualSize;
+            }
+        }
+        if (!rdataStart || !dataStart) return false;
+
+        // 1. Find RTTI TypeDescriptor for LLCheckControl in .data
+        const char kTdName[] = ".?AVLLCheckControl@@";
+        uint32_t tdRva = 0;
+        for (uint8_t* p = dataStart; p + sizeof(kTdName) + 16 < dataEnd; ++p)
+        {
+            if (std::memcmp(p, kTdName, sizeof(kTdName)) == 0)
+            {
+                tdRva = static_cast<uint32_t>((p - 16) - base);
+                break;
+            }
+        }
+        if (!tdRva) return false;
+
+        // 2. Find RTTI CompleteObjectLocator in .rdata
+        uintptr_t colVa = 0;
+        for (uint8_t* p = rdataStart + 12; p + 16 < rdataEnd; p += 4)
+        {
+            if (*reinterpret_cast<uint32_t*>(p) == tdRva &&
+                *reinterpret_cast<uint32_t*>(p - 12) == 1)
+            {
+                colVa = reinterpret_cast<uintptr_t>(p - 12);
+                break;
+            }
+        }
+        if (!colVa) return false;
+
+        // 3. Find vtable in .rdata pointing to colVa at vtable[-1]
+        uint8_t* fnHandleEvent = nullptr;
+        for (uint8_t* p = rdataStart; p + 16 < rdataEnd; p += 8)
+        {
+            if (*reinterpret_cast<uintptr_t*>(p) == colVa)
+            {
+                fnHandleEvent = reinterpret_cast<uint8_t*>(*reinterpret_cast<uintptr_t*>(p + 8));
+                break;
+            }
+        }
+        if (!fnHandleEvent) return false;
+
+        // 4. Extract gSavedSettings and LLControlGroup::getBOOL from LLCheckControl::handleEvent
+        for (int i = 0; i < 80; ++i)
+        {
+            if (fnHandleEvent[i] == 0x48 && fnHandleEvent[i + 1] == 0x8d && fnHandleEvent[i + 2] == 0x0d &&
+                fnHandleEvent[i + 7] == 0x48 && fnHandleEvent[i + 8] == 0x8d && fnHandleEvent[i + 9] == 0x55 &&
+                fnHandleEvent[i + 11] == 0xe8)
+            {
+                int32_t dispRcx  = *reinterpret_cast<int32_t*>(fnHandleEvent + i + 3);
+                int32_t dispCall = *reinterpret_cast<int32_t*>(fnHandleEvent + i + 12);
+                g_pSavedSettings = fnHandleEvent + i + 7 + dispRcx;
+                g_fnGetBOOL      = reinterpret_cast<PFN_LLControlGroup_getBOOL>(fnHandleEvent + i + 16 + dispCall);
+                return true;
+            }
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+    return false;
+}
+
+// Read-only lock-free lookup of LLControlVariable* in gSavedSettings->mNameTable.
+// Never calls LLControlGroup::getBOOL (which constructs/destroys LLPointer & LLSD with
+// non-atomic reference counts and races with main-thread hash table rehashing during login).
+uintptr_t resolveFishingCtrlSEH()
+{
+    uintptr_t cached = g_pFishingCtrl.load(std::memory_order_relaxed);
+    if (cached) return cached;
+    if (!g_pSavedSettings) return 0;
+
+    __try
+    {
+        const auto* ss = reinterpret_cast<const uint8_t*>(g_pSavedSettings);
+        size_t mapSize    = *reinterpret_cast<const volatile size_t*>(ss + 0x40);
+        size_t sizeMask   = *reinterpret_cast<const volatile size_t*>(ss + 0x60);
+        uintptr_t buckets = *reinterpret_cast<const volatile uintptr_t*>(ss + 0x68);
+
+        // Wait until gSavedSettings has finished populating during STATE_WORLD_INIT (~3250 entries)
+        if (mapSize < 2000 || sizeMask == 0 || sizeMask >= 65536 || !buckets)
+            return 0;
+
+        const auto* bucketArr = reinterpret_cast<const uintptr_t*>(buckets);
+        for (size_t b = 0; b <= sizeMask; ++b)
+        {
+            uintptr_t node = bucketArr[b];
+            int steps = 0;
+            while (node && ++steps < 64)
+            {
+                size_t keyLen = *reinterpret_cast<const size_t*>(node + 0x18);
+                size_t keyCap = *reinterpret_cast<const size_t*>(node + 0x20);
+                if (keyLen == 17)
+                {
+                    const char* keyPtr = (keyCap >= 16)
+                        ? *reinterpret_cast<const char* const*>(node + 0x08)
+                        : reinterpret_cast<const char*>(node + 0x08);
+                    if (keyPtr && std::memcmp(keyPtr, "FishingSpyEnabled", 17) == 0)
+                    {
+                        uintptr_t ctrl = *reinterpret_cast<const uintptr_t*>(node + 0x28);
+                        if (ctrl)
+                        {
+                            g_pFishingCtrl.store(ctrl, std::memory_order_relaxed);
+                            return ctrl;
+                        }
+                    }
+                }
+                node = *reinterpret_cast<const uintptr_t*>(node);
+            }
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+    return 0;
+}
+
+bool queryFishingSpyEnabledSEH()
+{
+    if (!g_pSavedSettings) return false;
+    __try
+    {
+        const auto* ss = reinterpret_cast<const uint8_t*>(g_pSavedSettings);
+        size_t mapSize = *reinterpret_cast<const volatile size_t*>(ss + 0x40);
+        // If gSavedSettings is not yet populated or has been cleared on viewer exit, do not touch ctrl
+        if (mapSize < 2000) return false;
+
+        uintptr_t ctrl = g_pFishingCtrl.load(std::memory_order_relaxed);
+        if (!ctrl)
+        {
+            // Fallback resolution if main thread hasn't resolved it yet, only after startup settles
+            if (GetTickCount64() - g_fishingStartTick < 30000) return false;
+            ctrl = resolveFishingCtrlSEH();
+            if (!ctrl) return false;
+        }
+
+        // Read ctrl->mValues.back().mImpl->mValue directly without touching any refcounts
+        uintptr_t vecBegin = *reinterpret_cast<const volatile uintptr_t*>(ctrl + 0x60);
+        uintptr_t vecEnd   = *reinterpret_cast<const volatile uintptr_t*>(ctrl + 0x68);
+        if (vecEnd < vecBegin + 8) return false;
+
+        uintptr_t llsdImpl = *reinterpret_cast<const volatile uintptr_t*>(vecEnd - 8);
+        if (!llsdImpl) return false;
+
+        return *reinterpret_cast<const volatile uint8_t*>(llsdImpl + 0x10) != 0;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+void pushCtrlKeyToSDL(uint32_t keycode, uint32_t scancode)
+{
+    HMODULE hSDL = GetModuleHandleW(L"SDL3.dll");
+    if (!hSDL) return;
+    auto fnPush      = reinterpret_cast<PFN_SDL_PushEvent>(GetProcAddress(hSDL, "SDL_PushEvent"));
+    auto fnGetWins   = reinterpret_cast<PFN_SDL_GetWindows>(GetProcAddress(hSDL, "SDL_GetWindows"));
+    auto fnGetWinID  = reinterpret_cast<PFN_SDL_GetWindowID>(GetProcAddress(hSDL, "SDL_GetWindowID"));
+    auto fnFree      = reinterpret_cast<PFN_SDL_free>(GetProcAddress(hSDL, "SDL_free"));
+    auto fnTicksNS   = reinterpret_cast<PFN_SDL_GetTicksNS>(GetProcAddress(hSDL, "SDL_GetTicksNS"));
+    if (!fnPush) return;
+
+    uint32_t winID = 1;
+    if (fnGetWins && fnGetWinID && fnFree)
+    {
+        int count = 0;
+        void** wins = fnGetWins(&count);
+        if (wins)
+        {
+            if (count > 0 && wins[0]) winID = fnGetWinID(wins[0]);
+            fnFree(wins);
+        }
+    }
+
+    FishingSDLKeyboardEvent ev{};
+    ev.type      = 0x300; // SDL_EVENT_KEY_DOWN
+    ev.timestamp = fnTicksNS ? fnTicksNS() : 0;
+    ev.windowID  = winID;
+    ev.scancode  = scancode;
+    ev.key       = keycode;
+    ev.mod       = 0x0040; // SDL_KMOD_LCTRL
+    ev.down      = 1;
+    ev.repeat    = 0;
+    fnPush(&ev);
+
+    Sleep(50);
+
+    ev.type      = 0x301; // SDL_EVENT_KEY_UP
+    ev.timestamp = fnTicksNS ? fnTicksNS() : 0;
+    ev.down      = 0;
+    fnPush(&ev);
+}
+
+std::wstring findChatLogPath()
+{
+    wchar_t appData[MAX_PATH] = {};
+    if (!GetEnvironmentVariableW(L"APPDATA", appData, MAX_PATH)) return L"";
+    std::wstring baseDir = std::wstring(appData) + L"\\SlipstreamViewer";
+
+    // Prefer shoop_rainfall\chat.txt if it exists, otherwise pick newest *\chat.txt
+    std::wstring preferred = baseDir + L"\\shoop_rainfall\\chat.txt";
+    if (GetFileAttributesW(preferred.c_str()) != INVALID_FILE_ATTRIBUTES) return preferred;
+
+    WIN32_FIND_DATAW fd{};
+    HANDLE hFind = FindFirstFileW((baseDir + L"\\*").c_str(), &fd);
+    if (hFind == INVALID_HANDLE_VALUE) return preferred;
+
+    FILETIME bestTime{};
+    std::wstring bestPath = preferred;
+    do
+    {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.cFileName[0] != L'.')
+        {
+            std::wstring candidate = baseDir + L"\\" + fd.cFileName + L"\\chat.txt";
+            WIN32_FILE_ATTRIBUTE_DATA fad{};
+            if (GetFileAttributesExW(candidate.c_str(), GetFileExInfoStandard, &fad))
+            {
+                if (CompareFileTime(&fad.ftLastWriteTime, &bestTime) > 0)
+                {
+                    bestTime = fad.ftLastWriteTime;
+                    bestPath = candidate;
+                }
+            }
+        }
+    } while (FindNextFileW(hFind, &fd));
+    FindClose(hFind);
+    return bestPath;
+}
+
+void fishingSpyWorker()
+{
+    resolveViewerSettingsSEH();
+    log(SLIP_NR_LOG_INFO, g_fnGetBOOL
+        ? "[FishingSpy] Initialized in-viewer Auto-Fish engine (bound to FishingSpyEnabled)"
+        : "[FishingSpy] Warning: could not resolve gSavedSettings::getBOOL");
+
+    std::wstring chatPath = findChatLogPath();
+    HANDLE hFile = INVALID_HANDLE_VALUE;
+    std::string lineBuf;
+    bool lastEnabled = false;
+
+    while (!g_fishingStop.load(std::memory_order_relaxed))
+    {
+        bool enabled = queryFishingSpyEnabledSEH();
+        if (enabled != lastEnabled)
+        {
+            lastEnabled = enabled;
+            log(SLIP_NR_LOG_INFO, enabled
+                ? "[FishingSpy] Auto-Fish toggled ON"
+                : "[FishingSpy] Auto-Fish toggled OFF");
+        }
+
+        if (hFile == INVALID_HANDLE_VALUE)
+        {
+            chatPath = findChatLogPath();
+            hFile = CreateFileW(chatPath.c_str(), GENERIC_READ,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (hFile != INVALID_HANDLE_VALUE)
+            {
+                LARGE_INTEGER zero{};
+                SetFilePointerEx(hFile, zero, nullptr, FILE_END);
+                lineBuf.clear();
+            }
+            else
+            {
+                Sleep(500);
+                continue;
+            }
+        }
+
+        char buf[4096];
+        DWORD bytesRead = 0;
+        if (ReadFile(hFile, buf, sizeof(buf), &bytesRead, nullptr) && bytesRead > 0)
+        {
+            lineBuf.append(buf, bytesRead);
+            size_t pos = 0;
+            while ((pos = lineBuf.find('\n')) != std::string::npos)
+            {
+                std::string line = lineBuf.substr(0, pos);
+                lineBuf.erase(0, pos + 1);
+
+                if (enabled)
+                {
+                    if (line.find("You cast your line") != std::string::npos)
+                    {
+                        log(SLIP_NR_LOG_INFO, "[FishingSpy] Cast trigger detected -> sending Ctrl+N");
+                        pushCtrlKeyToSDL('n', 17); // SDL_SCANCODE_N = 17
+                        for (int i = 0; i < 10 && !g_fishingStop.load(std::memory_order_relaxed); ++i)
+                            Sleep(100);
+                    }
+                    else if (line.find("You set the hook and reel") != std::string::npos)
+                    {
+                        log(SLIP_NR_LOG_INFO, "[FishingSpy] Reel trigger detected -> sending Ctrl+X");
+                        pushCtrlKeyToSDL('x', 27); // SDL_SCANCODE_X = 27
+                        for (int i = 0; i < 10 && !g_fishingStop.load(std::memory_order_relaxed); ++i)
+                            Sleep(100);
+                    }
+                }
+            }
+        }
+        else
+        {
+            Sleep(100);
+        }
+    }
+
+    if (hFile != INVALID_HANDLE_VALUE) CloseHandle(hFile);
+}
+
+void startFishingSpy()
+{
+    std::call_once(g_fishingOnce, []() {
+        g_fishingStartTick = GetTickCount64();
+        g_fishingStop.store(false);
+        std::thread(fishingSpyWorker).detach();
+    });
+}
+
+void stopFishingSpy()
+{
+    g_fishingStop.store(true);
+}
+#endif
 } // namespace
 
 extern "C" {
@@ -402,6 +804,30 @@ SLIP_NR_API slip_nr_result SLIP_NR_CALL slip_nr_instance_extensions(const slip_n
     if (!count || !names) return SLIP_NR_ERROR_INVALID_ARGUMENT;
     *count = 0; *names = nullptr;
     applyAppInfo(app);
+#if defined(_WIN32)
+    startFishingSpy();
+    inv_org::initInventoryOrganizer([](int lvl, const char* msg) {
+        log(static_cast<slip_nr_log_level>(lvl), msg);
+    });
+    chat_xl8::initChatTranslator([](int lvl, const char* msg) {
+        log(static_cast<slip_nr_log_level>(lvl), msg);
+    });
+    friend_glow::initFriendIMGlow([](int lvl, const char* msg) {
+        log(static_cast<slip_nr_log_level>(lvl), msg);
+    });
+    mesh_autofill::initMeshLodAutofill([](int lvl, const char* msg) {
+        log(static_cast<slip_nr_log_level>(lvl), msg);
+    });
+    max_dlss::initMaxDlssToggle([](int lvl, const char* msg) {
+        log(static_cast<slip_nr_log_level>(lvl), msg);
+    });
+    media_split::initMediaAutoPlaySplit([](int lvl, const char* msg) {
+        log(static_cast<slip_nr_log_level>(lvl), msg);
+    });
+    sel_beam::initSelectionBeamFix([](int lvl, const char* msg) {
+        log(static_cast<slip_nr_log_level>(lvl), msg);
+    });
+#endif
     // Both features' extensions (union): either one alone is enough to go on.
     g_instNames.clear();
     bool any = false;
@@ -832,6 +1258,14 @@ SLIP_NR_API void SLIP_NR_CALL slip_nr_destroy(slip_nr_feature* f)
 
 SLIP_NR_API void SLIP_NR_CALL slip_nr_shutdown(void)
 {
+#if defined(_WIN32)
+    stopFishingSpy();
+    inv_org::shutdownInventoryOrganizer();
+    chat_xl8::shutdownChatTranslator();
+    friend_glow::shutdownFriendIMGlow();
+    mesh_autofill::shutdownMeshLodAutofill();
+    max_dlss::shutdownMaxDlssToggle();
+#endif
     if (g_init)
     {
         if (g_dfg) NVSDK_NGX_VULKAN_ReleaseFeature(g_dfg);
