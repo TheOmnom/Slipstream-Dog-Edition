@@ -33,6 +33,7 @@
 
 #include "llagent.h"
 #include "llhudeffect.h"
+#include "llhudeffectpointat.h"
 #include "pipeline.h"
 #include "llui.h"
 #include "llviewercontrol.h"
@@ -81,6 +82,26 @@ void LLHUDManager::sendEffects()
         }
         if (hep->getNeedsSendToSim() && hep->getOriginatedHere())
         {
+            static LLCachedControl<bool> send_selection_beam(gSavedSettings, "SendSelectionBeam", true);
+            if (!send_selection_beam)
+            {
+                const U8 t = hep->mType;
+                const bool is_selection_hint =
+                    (t == LLHUDObject::LL_HUD_EFFECT_BEAM ||
+                     t == LLHUDObject::LL_HUD_EFFECT_POINT ||
+                     t == LLHUDObject::LL_HUD_EFFECT_SPHERE ||
+                     t == LLHUDObject::LL_HUD_EFFECT_SPIRAL ||
+                     t == LLHUDObject::LL_HUD_EFFECT_EDIT);
+                const bool is_pointat_target =
+                    (t == LLHUDObject::LL_HUD_EFFECT_POINTAT &&
+                     static_cast<LLHUDEffectPointAt*>(hep)->getPointAtType() != POINTAT_TARGET_CLEAR);
+                if (is_selection_hint || is_pointat_target)
+                {
+                    hep->setNeedsSendToSim(false);
+                    continue;
+                }
+            }
+
             LLMessageSystem* msg = gMessageSystem;
             msg->newMessageFast(_PREHASH_ViewerEffect);
             msg->nextBlockFast(_PREHASH_AgentData);
@@ -126,12 +147,13 @@ LLHUDEffect *LLHUDManager::createViewerEffect(const U8 type, bool send_to_sim, b
         return NULL;
     }
 
-    // SendSelectionBeam off: the edit/touch beam, pointing arc and click sphere
-    // stay local (you still see your own unless ShowSelectionBeam is off too).
+    // SendSelectionBeam off: keep edit/touch beams, pointing arcs, spheres,
+    // spirals, edit hints, and point-at updates local instead of broadcasting.
     static LLCachedControl<bool> send_selection_beam(gSavedSettings, "SendSelectionBeam", true);
     if (send_to_sim && !send_selection_beam
         && (type == LLHUDObject::LL_HUD_EFFECT_BEAM || type == LLHUDObject::LL_HUD_EFFECT_POINT
-            || type == LLHUDObject::LL_HUD_EFFECT_SPHERE))
+            || type == LLHUDObject::LL_HUD_EFFECT_SPHERE || type == LLHUDObject::LL_HUD_EFFECT_SPIRAL
+            || type == LLHUDObject::LL_HUD_EFFECT_EDIT || type == LLHUDObject::LL_HUD_EFFECT_POINTAT))
     {
         send_to_sim = false;
     }
