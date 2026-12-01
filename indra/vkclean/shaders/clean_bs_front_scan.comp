@@ -1,0 +1,59 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// vkclean -- SPLIT TRANSPARENCY, STAGE C SCAN (LLCleanBlendSplitVK::recordFrontScan):
+// Scans mFrontDepth (R32F, reversed-Z, 0 = empty) over 32x32 pixel blocks (2x2 uber tiles of 16x16)
+// and writes a VkDispatchIndirectCommand (x, y, z) bounding the non-empty 16x16 tiles for g_bs_light:
+//   - Zero non-empty pixels: command stays {0, 0, 0} -> g_bs_light dispatches 0 workgroups.
+//   - Any non-empty pixels:  command = {maxTileX + 1, maxTileY + 1, 1} -> trims right/bottom empty space.
+// Zero changes to clean_deferred_light.comp.
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(set = 0, binding = 0) uniform texture2D uFrontDepth;
+layout(std430, set = 0, binding = 1) buffer BsLightCmd
+{
+    uint x;
+    uint y;
+    uint z;
+} out_cmd;
+
+layout(push_constant) uniform Push
+{
+    uint width;
+    uint height;
+} pc;
+
+shared uint s_mask;
+
+void main()
+{
+    const uint lid = gl_LocalInvocationIndex;
+    if (lid == 0u) s_mask = 0u;
+    barrier();
+
+    const ivec2 res = ivec2(int(pc.width), int(pc.height));
+    const ivec2 base = ivec2(gl_GlobalInvocationID.xy) * 2;
+    bool hit = false;
+    if (base.x < res.x && base.y < res.y)
+    {
+        if (texelFetch(uFrontDepth, base, 0).r > 0.0) hit = true;
+        if (!hit && base.x + 1 < res.x && texelFetch(uFrontDepth, base + ivec2(1, 0), 0).r > 0.0) hit = true;
+        if (!hit && base.y + 1 < res.y && texelFetch(uFrontDepth, base + ivec2(0, 1), 0).r > 0.0) hit = true;
+        if (!hit && base.x + 1 < res.x && base.y + 1 < res.y
+            && texelFetch(uFrontDepth, base + ivec2(1, 1), 0).r > 0.0) hit = true;
+    }
+    if (hit)
+    {
+        const uint q = ((gl_LocalInvocationID.y >> 3u) << 1u) | (gl_LocalInvocationID.x >> 3u);
+        atomicOr(s_mask, 1u << q);
+    }
+    barrier();
+
+    if (lid == 0u && s_mask != 0u)
+    {
+        const uint maxTx = gl_WorkGroupID.x * 2u + (((s_mask & 0xAu) != 0u) ? 1u : 0u);
+        const uint maxTy = gl_WorkGroupID.y * 2u + (((s_mask & 0xCu) != 0u) ? 1u : 0u);
+        atomicMax(out_cmd.x, maxTx + 1u);
+        atomicMax(out_cmd.y, maxTy + 1u);
+        out_cmd.z = 1u;
+    }
+}
