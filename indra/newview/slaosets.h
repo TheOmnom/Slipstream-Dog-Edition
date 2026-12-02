@@ -107,6 +107,19 @@ public:
     bool importFolder(const LLUUID& folder_id);
     bool isImporting() const { return !mImports.empty(); }
 
+    // Non-destructively import Firestorm #Firestorm/#AO folder-encoded options
+    // (:SO, :SS, :ML, :TY, :CY, :RD, :CT<n>, :DEFAULT) into per-account sl_ao.xml
+    // without modifying or renaming inventory folders.
+    struct FirestormImportResult
+    {
+        S32 mSetsFound = 0;
+        S32 mSetsUpdated = 0;
+        std::string mDefaultSetName;
+        LLUUID mDefaultSetID;
+    };
+    FirestormImportResult importFirestormOptions(bool activate_default = true);
+    void importFirestormOptionsInteractive();
+
     // Remembered per-account choices about worn scripted AOs ("pause"/"ignore").
     std::string getScriptedAOChoice(const LLUUID& attachment_item_id) const;
     void setScriptedAOChoice(const LLUUID& attachment_item_id, const std::string& choice);

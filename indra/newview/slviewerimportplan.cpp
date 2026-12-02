@@ -34,6 +34,7 @@
 #include "llconversationlog.h"
 #include "llfloaterreg.h"
 #include "llkeyboard.h"
+#include "lllocationhistory.h"
 #include "llpresetsmanager.h"
 #include "llsdserialize.h"
 #include "llsdutil.h"
@@ -68,14 +69,14 @@ namespace fs = std::filesystem;
 // missing entry and reads it as null / false (#1609 was such a hole in the key mode names).
 const char* const CATEGORY_KEYS[] = {
     "settings", "account", "notifications", "colors", "layout", "toolbars", "keys", "contact_sets",
-    "teleport_history", "graphics_presets", "camera_presets", "poses", "fonts", "windlight",
+    "teleport_history", "location_history", "graphics_presets", "camera_presets", "poses", "fonts", "windlight",
     "autoreplace", "spelling", "chat"
 };
 static_assert(sizeof(CATEGORY_KEYS) / sizeof(CATEGORY_KEYS[0]) == CAT_COUNT, "every category needs a key");
 // Colours and window positions are skin / screen specific: offered, but off unless ticked.
 const bool CATEGORY_DEFAULT_ON[] = {
     true, true, true, false, false, true, true, true,
-    true, true, true, true, true, true,
+    true, true, true, true, true, true, true,
     true, true, true
 };
 static_assert(sizeof(CATEGORY_DEFAULT_ON) / sizeof(CATEGORY_DEFAULT_ON[0]) == CAT_COUNT, "every category needs a default");
@@ -828,7 +829,7 @@ std::vector<std::string> readDictionaryWords(const fs::path& p)
     return words;
 }
 
-std::vector<LLSD> readTeleportHistory(const fs::path& p)
+std::vector<LLSD> readNotationLines(const fs::path& p, const char* req_a, const char* req_b)
 {
     std::vector<LLSD> items;
     std::string text;
@@ -842,9 +843,19 @@ std::vector<LLSD> readTeleportHistory(const fs::path& p)
         LLSD item;
         std::istringstream iss(line);
         if (parser->parse(iss, item, line.length()) == LLSDParser::PARSE_FAILURE) continue;
-        if (item.has("title") && item.has("global_pos")) items.push_back(item);
+        if (item.has(req_a) && item.has(req_b)) items.push_back(item);
     }
     return items;
+}
+
+std::vector<LLSD> readTeleportHistory(const fs::path& p)
+{
+    return readNotationLines(p, "title", "global_pos");
+}
+
+std::vector<LLSD> readLocationHistory(const fs::path& p)
+{
+    return readNotationLines(p, "location", "global_pos");
 }
 
 // ---------------------------------------------------------------------------
@@ -953,6 +964,10 @@ void reloadAfterFileChange(const std::string& what)
     {
         LGGContactSets::getInstance()->reloadFromDisk();
     }
+    else if (what == "location_history")
+    {
+        LLLocationHistory::getInstance()->load();
+    }
     else if (what == "autoreplace")
     {
         const LLSD sd = readLLSDFile(u8(gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, "autoreplace.xml")));
@@ -1052,6 +1067,7 @@ void ImportPlan::build(const SourceViewer& viewer, const SourceAccount* account,
     buildKeys();
     buildContactSets();
     buildTeleportHistory();
+    buildLocationHistory();
     buildPresets();
     if (mViewer.id == "firestorm" || mViewer.id == "alchemy")
     {
@@ -1578,6 +1594,47 @@ void ImportPlan::buildTeleportHistory()
     item.status = fresh ? STATUS_OFFER : STATUS_SAME;
     item.apply = fresh > 0;
     if (fresh) item.note = llformat("Adds %d places, by date; nothing is removed", fresh);
+    item.data["path"] = utf8(src);
+    mItems.push_back(item);
+}
+
+void ImportPlan::buildLocationHistory()
+{
+    if (!mHasAccount) return;
+    const fs::path src = mAccount.settings_dir / "typed_locations.txt";
+    std::error_code ec;
+    if (!fs::exists(src, ec)) return;
+    const std::vector<LLSD> theirs = readLocationHistory(src);
+    if (theirs.empty()) return;
+    PlanItem item = makeItem(CAT_LOCATION_HISTORY, STATUS_SKIP, "Typed location history");
+    item.imported = llformat("%d entries", (S32)theirs.size());
+    if (!mLoggedIn)
+    {
+        item.note = "Log in to import location history (it is kept per account)";
+        mItems.push_back(item);
+        return;
+    }
+    const auto& ours = LLLocationHistory::getInstance()->getItems();
+    item.current = llformat("%d entries", (S32)ours.size());
+    S32 fresh = 0;
+    for (const LLSD& t : theirs)
+    {
+        const LLLocationHistoryItem candidate(t);
+        if (candidate.getLocation().empty()) continue;
+        bool have = false;
+        for (const LLLocationHistoryItem& o : ours)
+        {
+            if (o.getLocation() == candidate.getLocation() && o.mType == candidate.mType)
+            {
+                have = true;
+                break;
+            }
+        }
+        if (!have) ++fresh;
+    }
+    item.status = fresh ? STATUS_OFFER : STATUS_SAME;
+    item.apply = fresh > 0;
+    if (fresh) item.note = llformat("Adds %d typed locations; existing ones are kept", fresh);
     item.data["path"] = utf8(src);
     mItems.push_back(item);
 }
@@ -2176,6 +2233,37 @@ std::vector<std::string> ImportPlan::apply(bool& needs_restart)
         report.push_back(llformat("teleport history: %d places added", added));
     }
 
+    // --- Typed location history
+    for (PlanItem* item : rows[CAT_LOCATION_HISTORY])
+    {
+        if (!mLoggedIn) continue;
+        LLLocationHistory* lh = LLLocationHistory::getInstance();
+        lh->save();
+        backup.file(accountDir() / "typed_locations.txt", "typed_locations.txt", "location_history");
+        S32 added = 0;
+        for (const LLSD& t : readLocationHistory(u8(item->data["path"].asString())))
+        {
+            const LLLocationHistoryItem candidate(t);
+            if (candidate.getLocation().empty()) continue;
+            bool have = false;
+            for (const LLLocationHistoryItem& o : lh->getItems())
+            {
+                if (o.getLocation() == candidate.getLocation() && o.mType == candidate.mType)
+                {
+                    have = true;
+                    break;
+                }
+            }
+            if (have) continue;
+            lh->addItem(candidate);
+            LL_INFOS("ViewerImport") << "  location history: " << candidate.getLocation() << LL_ENDL;
+            ++added;
+        }
+        lh->save();
+        item->status = STATUS_SAME;
+        report.push_back(llformat("location history: %d entries added", added));
+    }
+
     // --- Presets
     for (ECategory cat : { CAT_GRAPHICS_PRESETS, CAT_CAMERA_PRESETS })
     {
@@ -2383,7 +2471,7 @@ std::vector<std::string> undoLastImport(bool& needs_restart)
     {
         const fs::path live = u8(e["path"].asString());
         const std::string reload = e["reload"].asString();
-        if (!same_account && (reload == "toolbars" || reload == "contact_sets"))
+        if (!same_account && (reload == "toolbars" || reload == "contact_sets" || reload == "location_history"))
         {
             ++skipped;
             continue;

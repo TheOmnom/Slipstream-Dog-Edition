@@ -199,6 +199,12 @@
          name="safety" />
         <panel
          class="panel_preference"
+         filename="panel_preferences_extras.xml"
+         label="Extras"
+         layout="topleft"
+         name="extras" />
+        <panel
+         class="panel_preference"
          filename="panel_preferences_advanced.xml"
          label="Advanced"
          layout="topleft"

@@ -38,6 +38,8 @@
 #include "fsdroptarget.h"
 #include "fscombathitmarker.h" // <GMDX> CombatFX
 #include "gmdxmapshare.h" // <GMDX> CombatFX pings
+#include "slaosets.h"
+#include "slfloaterviewerimport.h"
 #include "llfloateravatarpicker.h"
 #include "llinventorymodel.h"
 #include "llviewerinventory.h"
@@ -477,6 +479,8 @@ LLFloaterPreference::LLFloaterPreference(const LLSD& key)
     mCommitCallbackRegistrar.add("Pref.BackupSettings",         [](LLUICtrl*, const LLSD&) { SLSettingsBackup::backUp(); });
     mCommitCallbackRegistrar.add("Pref.RestoreSettings",        [](LLUICtrl*, const LLSD&) { SLSettingsBackup::restore(); });
     mCommitCallbackRegistrar.add("Pref.ExportSettings",         [](LLUICtrl*, const LLSD&) { SLSettingsBackup::exportForViewer(); });
+    mCommitCallbackRegistrar.add("Pref.ImportLogsFromFirestorm",[](LLUICtrl*, const LLSD&) { SLFloaterViewerImport::showForLogsOnly("firestorm"); });
+    mCommitCallbackRegistrar.add("Pref.ImportFirestormAO",      [](LLUICtrl*, const LLSD&) { SLAOSets::instance().importFirestormOptionsInteractive(); });
     mCommitCallbackRegistrar.add("Pref.SpellChecker",           boost::bind(&LLFloaterPreference::onClickSpellChecker, this));
     mCommitCallbackRegistrar.add("Pref.Advanced",               boost::bind(&LLFloaterPreference::onClickAdvanced, this));
 

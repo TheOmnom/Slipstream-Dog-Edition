@@ -32,7 +32,9 @@
 #include "llbutton.h"
 #include "llcheckboxctrl.h"
 #include "llcombobox.h"
+#include "llfiltereditor.h"
 #include "llfloaterreg.h"
+#include "llviewercontrol.h"
 #include "lltooldraganddrop.h"
 #include "llviewerjointattachment.h"
 #include "llviewerobject.h"
@@ -1451,4 +1453,668 @@ void SLFloaterAOIgnored::draw()
         getChild<LLUICtrl>("forget_btn")->setEnabled(mScriptedList->getItemCount() > 0);
     }
     LLFloater::draw();
+}
+
+//=============================================================================
+// SLFloaterFSAO: optional Firestorm-style compact / expandable AO controller
+//=============================================================================
+
+SLFloaterFSAO::SLFloaterFSAO(const LLSD& key)
+    : LLFloater(key)
+{
+}
+
+SLFloaterFSAO::~SLFloaterFSAO()
+{
+}
+
+bool SLFloaterFSAO::postBuild()
+{
+    mEnabledCheck     = getChild<LLCheckBoxCtrl>("ao_enabled");
+    mSetCombo         = getChild<LLComboBox>("set_combo");
+    mSitCheck         = getChild<LLCheckBoxCtrl>("sit_override");
+    mPauseBtn         = getChild<LLButton>("pause_btn");
+    mExpandBtn        = getChild<LLButton>("expand_btn");
+    mStatusText       = getChild<LLTextBox>("status_text");
+    mExpandedPanel    = getChild<LLPanel>("expanded_panel");
+
+    mSetList          = getChild<LLScrollListCtrl>("set_list");
+    mStateList        = getChild<LLScrollListCtrl>("state_list");
+    mAnimList         = getChild<LLScrollListCtrl>("anim_list");
+    mAnimFilter       = getChild<LLFilterEditor>("anim_filter");
+    mCycleCheck       = getChild<LLCheckBoxCtrl>("cycle_check");
+    mRandomCheck      = getChild<LLCheckBoxCtrl>("random_check");
+    mPickOnEntryCheck = getChild<LLCheckBoxCtrl>("pick_on_entry_check");
+    mIntervalSpin     = getChild<LLSpinCtrl>("interval_spin");
+    mSitOverrideCheck = getChild<LLCheckBoxCtrl>("sit_override_check");
+    mSmartSitCheck    = getChild<LLCheckBoxCtrl>("smart_sit_check");
+    mNoMouselookCheck = getChild<LLCheckBoxCtrl>("no_mouselook_check");
+    mNoTypingCheck    = getChild<LLCheckBoxCtrl>("no_typing_check");
+    mPreviewBtn       = getChild<LLButton>("preview_btn");
+
+    mEnabledCheck->setCommitCallback([](LLUICtrl* ctrl, const LLSD&)
+        {
+            SLAOEngine::instance().setEnabled(ctrl->getValue().asBoolean());
+        });
+    mSetCombo->setCommitCallback([this](LLUICtrl*, const LLSD&)
+        {
+            const LLUUID id = mSetCombo->getValue().asUUID();
+            SLAOEngine::instance().selectSet(id);
+            mSelectedSet = id;
+            mSetsDirty = true;
+        });
+    mSitCheck->setCommitCallback([](LLUICtrl* ctrl, const LLSD&)
+        {
+            SLAOEngine::instance().setSitOverride(ctrl->getValue().asBoolean());
+        });
+    mPauseBtn->setCommitCallback([](LLUICtrl*, const LLSD&)
+        {
+            SLAOEngine& engine = SLAOEngine::instance();
+            engine.setUserPaused(!engine.isUserPaused());
+        });
+    mExpandBtn->setCommitCallback([this](LLUICtrl*, const LLSD&)
+        {
+            mExpanded = !mExpanded;
+            applyExpandedLayout();
+        });
+    getChild<LLButton>("prev_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { SLAOEngine::instance().nextAnim(-1); });
+    getChild<LLButton>("next_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { SLAOEngine::instance().nextAnim(1); });
+    getChild<LLButton>("ignore_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { SLAOEngine::instance().ignoreTakeoverAnim(); });
+    getChild<LLButton>("resume_scripted_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { SLAOEngine::instance().resumeFromScriptedAO(); });
+
+    mSetList->setCommitOnSelectionChange(true);
+    mSetList->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSetSelected(); });
+    mSetList->setDoubleClickCallback([this]() { onActivateSet(); });
+    mStateList->setCommitOnSelectionChange(true);
+    mStateList->setCommitCallback([this](LLUICtrl*, const LLSD&) { onStateSelected(); });
+    mAnimList->setCommitOnSelectionChange(true);
+    mAnimList->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAnimSelected(); });
+    mAnimList->setDoubleClickCallback([this]() { onPreviewAnim(); });
+    mAnimFilter->setCommitCallback([this](LLUICtrl*, const LLSD& val)
+        {
+            mAnimFilterText = val.asString();
+            LLStringUtil::toLower(mAnimFilterText);
+            LLStringUtil::trim(mAnimFilterText);
+            refreshAnims();
+        });
+
+    getChild<LLButton>("new_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onNewSet(); });
+    getChild<LLButton>("rename_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onRenameSet(); });
+    getChild<LLButton>("delete_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onDeleteSet(); });
+    getChild<LLButton>("activate_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onActivateSet(); });
+    getChild<LLButton>("import_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onImport(); });
+    getChild<LLButton>("import_object_btn")->setCommitCallback([](LLUICtrl*, const LLSD&)
+        {
+            LLFloaterReg::showInstance("sl_ao_import_object");
+        });
+    getChild<LLButton>("import_fs_btn")->setCommitCallback([](LLUICtrl*, const LLSD&)
+        {
+            SLAOSets::instance().importFirestormOptionsInteractive();
+        });
+    getChild<LLButton>("up_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onMoveAnim(-1); });
+    getChild<LLButton>("down_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onMoveAnim(1); });
+    getChild<LLButton>("remove_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onRemoveAnim(); });
+    mPreviewBtn->setCommitCallback([this](LLUICtrl*, const LLSD&) { onPreviewAnim(); });
+    getChild<LLButton>("full_editor_btn")->setCommitCallback([](LLUICtrl*, const LLSD&)
+        {
+            LLFloaterReg::showInstance("sl_ao_editor");
+        });
+
+    mCycleCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { onStateConfigChanged(); });
+    mRandomCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { onStateConfigChanged(); });
+    mPickOnEntryCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { onStateConfigChanged(); });
+    mIntervalSpin->setCommitCallback([this](LLUICtrl*, const LLSD&) { onStateConfigChanged(); });
+    mSitOverrideCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSetOptionsChanged(); });
+    mSmartSitCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSetOptionsChanged(); });
+    mNoMouselookCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSetOptionsChanged(); });
+    mNoTypingCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSetOptionsChanged(); });
+
+    mSetsConnection = SLAOSets::instance().setChangedCallback([this]() { mSetsDirty = true; mStatusDirty = true; });
+    mEngineConnection = SLAOEngine::instance().setChangedCallback([this]() { mStatusDirty = true; });
+    mImportConnection = SLAOObjectImport::instance().setChangedCallback([this]() { mSetsDirty = true; });
+
+    applyExpandedLayout();
+    return true;
+}
+
+void SLFloaterFSAO::applyExpandedLayout()
+{
+    mExpandBtn->setToggleState(mExpanded);
+    mExpandBtn->setLabel(mExpanded ? std::string("Less") : std::string("More"));
+    if (mExpanded)
+    {
+        reshape(668, 476);
+        mExpandedPanel->setVisible(true);
+    }
+    else
+    {
+        mExpandedPanel->setVisible(false);
+        reshape(312, 96);
+    }
+}
+
+void SLFloaterFSAO::onOpen(const LLSD& key)
+{
+    if (mSelectedSet.isNull() || !SLAOSets::instance().getSet(mSelectedSet))
+    {
+        mSelectedSet = SLAOEngine::instance().getCurrentSetID();
+    }
+    applyExpandedLayout();
+    mSetsDirty = true;
+    mStatusDirty = true;
+}
+
+void SLFloaterFSAO::onClose(bool app_quitting)
+{
+    if (!app_quitting && SLAOEngine::instanceExists())
+    {
+        SLAOEngine::instance().stopPreview();
+    }
+}
+
+void SLFloaterFSAO::draw()
+{
+    if (mSetsDirty)
+    {
+        mSetsDirty = false;
+        refreshSets();
+        refreshStates();
+        refreshAnims();
+        refreshOptions();
+    }
+    if (mStatusDirty)
+    {
+        mStatusDirty = false;
+        refreshStatus();
+    }
+    LLFloater::draw();
+}
+
+LLUUID SLFloaterFSAO::getSelectedSetID() const
+{
+    return SLAOSets::instance().getSet(mSelectedSet) ? mSelectedSet : LLUUID::null;
+}
+
+EState SLFloaterFSAO::getSelectedState() const
+{
+    return (mSelectedState > STATE_NONE && mSelectedState < STATE_COUNT) ? (EState)mSelectedState : STATE_NONE;
+}
+
+LLUUID SLFloaterFSAO::getSelectedAnimItem() const
+{
+    LLScrollListItem* item = mAnimList->getFirstSelected();
+    return item ? item->getUUID() : LLUUID::null;
+}
+
+bool SLFloaterFSAO::canEdit() const
+{
+    const SLAOSet* set = SLAOSets::instance().getSet(mSelectedSet);
+    return set && !set->mFromSnapshot && SLAOSets::instance().isInventoryScanned();
+}
+
+void SLFloaterFSAO::refreshSets()
+{
+    mSetCombo->removeall();
+    const S32 scroll = mSetList->getScrollPos();
+    mSetList->deleteAllItems();
+    const LLUUID current = SLAOEngine::instance().getCurrentSetID();
+    const std::vector<const SLAOSet*> sets = SLAOSets::instance().getSortedSets();
+    for (const SLAOSet* set : sets)
+    {
+        std::string name = set->mName;
+        if (set->mFromOtherViewer)
+        {
+            name += LLTrans::getString("SLAOOtherViewerSuffix");
+        }
+        mSetCombo->add(name, LLSD(set->mFolderID));
+
+        LLSD row;
+        row["value"] = set->mFolderID;
+        row["columns"][0]["column"] = "active";
+        row["columns"][0]["value"] = (set->mFolderID == current) ? LLTrans::getString("SLAOActiveMarker") : std::string();
+        row["columns"][1]["column"] = "name";
+        row["columns"][1]["value"] = name;
+        if (set->mFolderID == current)
+        {
+            row["columns"][1]["font"]["style"] = "BOLD";
+        }
+        row["columns"][2]["column"] = "count";
+        row["columns"][2]["value"] = set->countAnims();
+        mSetList->addElement(row);
+    }
+    if (sets.empty())
+    {
+        mSetCombo->add(LLTrans::getString("SLAONoSets"), LLSD(LLUUID::null), ADD_BOTTOM, false);
+    }
+    mSetCombo->selectByValue(LLSD(current));
+
+    if (mSelectedSet.isNull() || !SLAOSets::instance().getSet(mSelectedSet))
+    {
+        mSelectedSet = current;
+    }
+    mSetList->selectByID(mSelectedSet);
+    mSetList->setScrollPos(scroll);
+
+    const bool have_set = getSelectedSetID().notNull();
+    const bool ready = SLAOSets::instance().isInventoryScanned();
+    getChild<LLUICtrl>("new_btn")->setEnabled(ready);
+    getChild<LLUICtrl>("rename_btn")->setEnabled(have_set && canEdit());
+    getChild<LLUICtrl>("delete_btn")->setEnabled(have_set && canEdit());
+    getChild<LLUICtrl>("activate_btn")->setEnabled(have_set && mSelectedSet != current);
+    getChild<LLUICtrl>("import_btn")->setEnabled(ready);
+    getChild<LLUICtrl>("import_fs_btn")->setEnabled(ready);
+}
+
+void SLFloaterFSAO::refreshStates()
+{
+    const S32 scroll = mStateList->getScrollPos();
+    mStateList->deleteAllItems();
+    const SLAOSet* set = SLAOSets::instance().getSet(mSelectedSet);
+    mMarkedState = marker_key(mSelectedSet);
+    for (S32 i = 0; i < STATE_COUNT; ++i)
+    {
+        const EState state = (EState)i;
+        const S32 count = set ? (S32)set->mAnims[i].size() : 0;
+        LLSD row;
+        row["value"] = i;
+        row["columns"][0]["column"] = "marker";
+        row["columns"][0]["value"] = marker_shows(mMarkedState, i) ? LLTrans::getString("SLAOPlayingMarker") : std::string();
+        row["columns"][1]["column"] = "name";
+        std::string label = stateLabel(state);
+        if (count == 0 && set && set->resolveState(state) != STATE_NONE)
+        {
+            LLStringUtil::format_map_t args;
+            args["[STATE]"] = stateLabel(set->resolveState(state));
+            label += LLTrans::getString("SLAOUsesState", args);
+        }
+        row["columns"][1]["value"] = label;
+        if (count > 0)
+        {
+            row["columns"][1]["font"]["style"] = "BOLD";
+        }
+        row["columns"][2]["column"] = "count";
+        row["columns"][2]["value"] = count ? llformat("%d", count) : std::string();
+        mStateList->addElement(row);
+    }
+    mStateList->selectByValue(LLSD(mSelectedState));
+    mStateList->setScrollPos(scroll);
+}
+
+void SLFloaterFSAO::refreshAnims()
+{
+    const LLUUID selected = getSelectedAnimItem();
+    const S32 scroll = mAnimList->getScrollPos();
+    mAnimList->deleteAllItems();
+    const SLAOSet* set = SLAOSets::instance().getSet(mSelectedSet);
+    const EState state = getSelectedState();
+    SLAOEngine& engine = SLAOEngine::instance();
+    if (set && state != STATE_NONE)
+    {
+        S32 position = 1;
+        for (const SLAOAnim& anim : set->mAnims[state])
+        {
+            if (!mAnimFilterText.empty())
+            {
+                std::string lname = anim.mName;
+                LLStringUtil::toLower(lname);
+                if (lname.find(mAnimFilterText) == std::string::npos)
+                {
+                    ++position;
+                    continue;
+                }
+            }
+            std::string status;
+            if (engine.isAnimationBad(anim.mAssetID))
+            {
+                status = LLTrans::getString("SLAOAnimFailed");
+            }
+            else if (engine.isLowPriority(anim.mAssetID) && anim.mAssetID != engine.getPreviewAnim() &&
+                     !(mSelectedSet == engine.getCurrentSetID() && anim.mAssetID == engine.getCurrentAnim()))
+            {
+                status = LLTrans::getString("SLAOAnimLowPriority");
+            }
+            else if (anim.mAssetID == engine.getPreviewAnim())
+            {
+                status = LLTrans::getString("SLAOAnimPreviewing");
+            }
+            else if (mSelectedSet == engine.getCurrentSetID() &&
+                     (anim.mAssetID == engine.getCurrentAnim() || engine.isAlwaysPlaying(anim.mAssetID)))
+            {
+                status = LLTrans::getString("SLAOAnimPlaying");
+            }
+            LLSD row;
+            row["value"] = anim.mItemID.notNull() ? anim.mItemID : anim.mAssetID;
+            row["columns"][0]["column"] = "pos";
+            row["columns"][0]["value"] = position++;
+            row["columns"][1]["column"] = "name";
+            row["columns"][1]["value"] = anim.mName;
+            row["columns"][2]["column"] = "status";
+            row["columns"][2]["value"] = status;
+            mAnimList->addElement(row);
+        }
+    }
+    if (selected.notNull())
+    {
+        mAnimList->selectByID(selected);
+    }
+    mAnimList->setScrollPos(scroll);
+    onAnimSelected();
+}
+
+void SLFloaterFSAO::refreshOptions()
+{
+    const SLAOSet* set = SLAOSets::instance().getSet(mSelectedSet);
+    const EState state = getSelectedState();
+    const bool editable = canEdit();
+
+    const SLAOStateConfig config = (set && state != STATE_NONE) ? set->mStateConfig[state] : SLAOStateConfig();
+    mCycleCheck->setValue(config.mCycle);
+    mRandomCheck->setValue(config.mRandom);
+    mIntervalSpin->setValue(config.mInterval);
+    const bool cycles = state != STATE_NONE && state != ALWAYS;
+    const bool timed = cycles && state != IDLE;
+    mCycleCheck->setEnabled(editable && cycles);
+    mRandomCheck->setEnabled(editable && cycles && config.mCycle);
+    mPickOnEntryCheck->setValue(timed && config.mPickOnEntry);
+    mPickOnEntryCheck->setEnabled(editable && timed && config.mCycle);
+    mIntervalSpin->setEnabled(editable && timed && config.mCycle && !config.mPickOnEntry);
+
+    mSitOverrideCheck->setValue(set && set->mSitOverride);
+    mSmartSitCheck->setValue(set && set->mSmartSit);
+    mNoMouselookCheck->setValue(set && set->mNoStandsInMouselook);
+    mNoTypingCheck->setValue(set && set->mNoStandsWhileTyping);
+    mSitOverrideCheck->setEnabled(editable);
+    mSmartSitCheck->setEnabled(editable && set && set->mSitOverride);
+    mNoMouselookCheck->setEnabled(editable);
+    mNoTypingCheck->setEnabled(editable);
+}
+
+void SLFloaterFSAO::refreshStatus()
+{
+    SLAOEngine& engine = SLAOEngine::instance();
+    const SLAOSet* set = engine.getCurrentSet();
+    mEnabledCheck->setValue(engine.isEnabled());
+    mSitCheck->setValue(set && set->mSitOverride);
+    mSitCheck->setEnabled(set != nullptr);
+    mPauseBtn->setToggleState(engine.isUserPaused());
+    mPauseBtn->setLabel(LLTrans::getString(engine.isUserPaused() ? "SLAOResume" : "SLAOPause"));
+    mPauseBtn->setEnabled(engine.isEnabled());
+    mStatusText->setText(engine.getStatusText());
+
+    const bool by_animation = (engine.getPauseReason() == SLAOEngine::PAUSE_SCRIPT_ANIM ||
+                               engine.getPauseReason() == SLAOEngine::PAUSE_SERVER_AO) &&
+                              engine.getTakeoverAnim().notNull();
+    getChild<LLUICtrl>("ignore_btn")->setVisible(by_animation);
+    getChild<LLUICtrl>("resume_scripted_btn")->setVisible(engine.getPauseReason() == SLAOEngine::PAUSE_SCRIPTED_AO);
+    if (mSetCombo->getValue().asUUID() != engine.getCurrentSetID())
+    {
+        mSetCombo->selectByValue(LLSD(engine.getCurrentSetID()));
+    }
+
+    if (mExpanded)
+    {
+        const S32 marked = marker_key(mSelectedSet);
+        if (marked != mMarkedState)
+        {
+            refreshStates();
+        }
+        std::string key = engine.getCurrentAnim().asString() + engine.getPreviewAnim().asString() +
+                          llformat("%d", engine.getAlwaysCount());
+        if (const SLAOSet* cur = SLAOSets::instance().getSet(mSelectedSet))
+        {
+            const EState st = getSelectedState();
+            if (st != STATE_NONE)
+            {
+                for (const SLAOAnim& anim : cur->mAnims[st])
+                {
+                    key += engine.isAnimationBad(anim.mAssetID) ? '1' : (engine.isLowPriority(anim.mAssetID) ? '2' : '0');
+                }
+            }
+        }
+        if (key != mAnimMarkerKey)
+        {
+            mAnimMarkerKey = key;
+            refreshAnims();
+        }
+        mPreviewBtn->setLabel(LLTrans::getString(engine.getPreviewAnim().notNull() ? "SLAOStopPreview" : "SLAOPreview"));
+        getChild<LLUICtrl>("activate_btn")->setEnabled(getSelectedSetID().notNull() && mSelectedSet != engine.getCurrentSetID());
+    }
+}
+
+void SLFloaterFSAO::onSetSelected()
+{
+    LLScrollListItem* item = mSetList->getFirstSelected();
+    const LLUUID id = item ? item->getUUID() : LLUUID::null;
+    if (id == mSelectedSet)
+    {
+        return;
+    }
+    mSelectedSet = id;
+    SLAOEngine::instance().stopPreview();
+    mSetsDirty = true;
+}
+
+void SLFloaterFSAO::onStateSelected()
+{
+    LLScrollListItem* item = mStateList->getFirstSelected();
+    if (!item)
+    {
+        return;
+    }
+    const S32 state = item->getValue().asInteger();
+    if (state == mSelectedState)
+    {
+        return;
+    }
+    mSelectedState = state;
+    mAnimList->deselectAllItems(true);
+    refreshAnims();
+    refreshOptions();
+}
+
+void SLFloaterFSAO::onAnimSelected()
+{
+    const bool have_anim = getSelectedAnimItem().notNull();
+    const bool editable = canEdit();
+    getChild<LLUICtrl>("up_btn")->setEnabled(have_anim && editable);
+    getChild<LLUICtrl>("down_btn")->setEnabled(have_anim && editable);
+    getChild<LLUICtrl>("remove_btn")->setEnabled(have_anim && editable);
+    mPreviewBtn->setEnabled(have_anim || SLAOEngine::instance().getPreviewAnim().notNull());
+}
+
+void SLFloaterFSAO::onNewSet()
+{
+    LLHandle<LLFloater> handle = getHandle();
+    prompt_name(LLTrans::getString("SLAOPromptNewSet"), LLTrans::getString("SLAODefaultSetName"),
+        [handle](const std::string& name)
+        {
+            SLAOSets::instance().createSet(name, [handle](const LLUUID& set_id)
+                {
+                    SLFloaterFSAO* self = static_cast<SLFloaterFSAO*>(handle.get());
+                    if (self && set_id.notNull())
+                    {
+                        self->mSelectedSet = set_id;
+                        self->mSetsDirty = true;
+                    }
+                    if (set_id.notNull() && SLAOEngine::instance().getCurrentSetID().isNull())
+                    {
+                        SLAOEngine::instance().selectSet(set_id);
+                    }
+                });
+        });
+}
+
+void SLFloaterFSAO::onRenameSet()
+{
+    const SLAOSet* set = SLAOSets::instance().getSet(mSelectedSet);
+    if (!set)
+    {
+        return;
+    }
+    const LLUUID set_id = set->mFolderID;
+    LLStringUtil::format_map_t args;
+    args["[NAME]"] = set->mName;
+    prompt_name(LLTrans::getString("SLAOPromptRenameSet", args), set->mName, [set_id](const std::string& name)
+        {
+            SLAOSets::instance().renameSet(set_id, name);
+        });
+}
+
+void SLFloaterFSAO::onDeleteSet()
+{
+    const SLAOSet* set = SLAOSets::instance().getSet(mSelectedSet);
+    if (!set)
+    {
+        return;
+    }
+    const LLUUID set_id = set->mFolderID;
+    LLSD args;
+    args["NAME"] = set->mName;
+    const char* notification = set->mFromOtherViewer ? "SLAODeleteOtherViewerSet"
+                             : (set->mHasCopies ? "SLAODeleteSetWithCopies" : "SLAODeleteSet");
+    LLNotificationsUtil::add(notification, args, LLSD(),
+        [set_id](const LLSD& notification, const LLSD& response)
+        {
+            if (LLNotificationsUtil::getSelectedOption(notification, response) != 0)
+            {
+                return;
+            }
+            if (SLAOEngine::instance().getCurrentSetID() == set_id)
+            {
+                SLAOEngine::instance().selectSet(LLUUID::null);
+            }
+            SLAOSets::instance().deleteSet(set_id);
+        });
+}
+
+void SLFloaterFSAO::onActivateSet()
+{
+    const LLUUID set_id = getSelectedSetID();
+    if (set_id.notNull())
+    {
+        SLAOEngine::instance().selectSet(set_id);
+        mSetsDirty = true;
+    }
+}
+
+void SLFloaterFSAO::onImport()
+{
+    bool imported = false;
+    LLInventoryPanel* panel = LLInventoryPanel::getActiveInventoryPanel(false);
+    LLFolderView* root = panel ? panel->getRootFolder() : nullptr;
+    if (root)
+    {
+        const std::set<LLFolderViewItem*> selection = root->getSelectionList();
+        for (LLFolderViewItem* folder_item : selection)
+        {
+            LLFolderViewModelItemInventory* model =
+                folder_item ? static_cast<LLFolderViewModelItemInventory*>(folder_item->getViewModelItem()) : nullptr;
+            if (!model) continue;
+            const LLUUID id = model->getUUID();
+            if (const LLViewerInventoryItem* item = gInventory.getItem(id))
+            {
+                if (item->getType() == LLAssetType::AT_NOTECARD)
+                {
+                    SLAOSets::instance().importNotecard(id);
+                    imported = true;
+                }
+            }
+            else if (gInventory.getCategory(id))
+            {
+                imported = SLAOSets::instance().importFolder(id) || imported;
+            }
+        }
+    }
+    if (!imported)
+    {
+        LLNotificationsUtil::add("SLAOImportHint");
+    }
+    mSetsDirty = true;
+}
+
+void SLFloaterFSAO::onMoveAnim(S32 delta)
+{
+    const LLUUID item_id = getSelectedAnimItem();
+    if (item_id.notNull() && canEdit())
+    {
+        SLAOSets::instance().moveAnimation(mSelectedSet, getSelectedState(), item_id, delta);
+    }
+}
+
+void SLFloaterFSAO::onRemoveAnim()
+{
+    const LLUUID item_id = getSelectedAnimItem();
+    if (item_id.notNull() && canEdit())
+    {
+        SLAOSets::instance().removeAnimation(mSelectedSet, getSelectedState(), item_id);
+    }
+}
+
+void SLFloaterFSAO::onPreviewAnim()
+{
+    SLAOEngine& engine = SLAOEngine::instance();
+    const LLUUID item_id = getSelectedAnimItem();
+    LLUUID asset_id;
+    if (const SLAOSet* set = SLAOSets::instance().getSet(mSelectedSet))
+    {
+        const EState st = getSelectedState();
+        if (st != STATE_NONE)
+        {
+            for (const SLAOAnim& anim : set->mAnims[st])
+            {
+                if (anim.mItemID == item_id || (anim.mItemID.isNull() && anim.mAssetID == item_id))
+                {
+                    asset_id = anim.mAssetID;
+                    break;
+                }
+            }
+        }
+    }
+    if (engine.getPreviewAnim().notNull() && (asset_id.isNull() || asset_id == engine.getPreviewAnim()))
+    {
+        engine.stopPreview();
+    }
+    else if (asset_id.notNull())
+    {
+        engine.previewAnimation(asset_id);
+    }
+}
+
+void SLFloaterFSAO::onStateConfigChanged()
+{
+    const EState state = getSelectedState();
+    if (!canEdit() || state == STATE_NONE)
+    {
+        return;
+    }
+    SLAOStateConfig config;
+    config.mCycle = mCycleCheck->getValue().asBoolean();
+    config.mRandom = mRandomCheck->getValue().asBoolean();
+    config.mPickOnEntry = mPickOnEntryCheck->getValue().asBoolean();
+    config.mInterval = llclamp((F32)mIntervalSpin->getValue().asReal(), 1.f, 3600.f);
+    SLAOSets::instance().setStateConfig(mSelectedSet, state, config);
+}
+
+void SLFloaterFSAO::onSetOptionsChanged()
+{
+    if (!canEdit())
+    {
+        return;
+    }
+    SLAOSets::instance().setSetOptions(mSelectedSet,
+                                       mSitOverrideCheck->getValue().asBoolean(),
+                                       mSmartSitCheck->getValue().asBoolean(),
+                                       mNoMouselookCheck->getValue().asBoolean(),
+                                       mNoTypingCheck->getValue().asBoolean());
+}
+
+bool SLFloaterFSAO::handleDragAndDrop(S32 x, S32 y, MASK mask, bool drop,
+                                      EDragAndDropType cargo_type, void* cargo_data,
+                                      EAcceptance* accept, std::string& tooltip_msg)
+{
+    if (handle_drop(drop, cargo_type, cargo_data, accept, tooltip_msg, getSelectedSetID(), getSelectedState(), canEdit()))
+    {
+        return true;
+    }
+    return LLFloater::handleDragAndDrop(x, y, mask, drop, cargo_type, cargo_data, accept, tooltip_msg);
 }

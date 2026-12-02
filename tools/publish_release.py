@@ -135,7 +135,9 @@ Included in this package:
       * Split parcel music auto-play vs. click-to-activate MOAP prim media
       * Inventory Organizer (Organize... + Scripted Input), Folder Disk Exporter
       * Live IM Translator + Per-IM Lang Match + Unread Friend IM Glow
-      * Mesh Uploader companion LOD auto-fill & One-Click Max DLSS toggle
+      * Mesh Uploader companion LOD auto-fill & One-Click Max DLSS toggle (+ full-res RT shadows revert)
+      * Preferences -> Extras: Firestorm teleport/chat log importer & optional improved Firestorm AO controller
+      * Fixed half-res ReSTIR/DLSS-RR shadow dots/diagonal banding & no-copy inventory transfer desync
       * [N-O] Fishing Spy (Auto-Fish) & Offline Inventory Sorter (tools\\inventory-sorter\\)
 
 Enabling NVIDIA DLSS (Super Resolution / Ray Reconstruction / Frame Generation):
@@ -405,6 +407,10 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### Highlights in `{tag}`
 
+- **Preferences -> Extras & Firestorm Migration Tools:** Added a dedicated **Extras** tab in Preferences featuring an upgraded Firestorm teleport/location & chat log importer, non-destructive `#Firestorm/#AO` ZHAO-II folder-flag importer, and an optional improved Firestorm-style compact/expandable AO controller.
+- **Half-Res ReSTIR & DLSS-RR Visual Fixes:** Fixed white dot/bokeh artifacts and faint diagonal banding in half-res ReSTIR soft shadows under both native denoising and DLSS Ray Reconstruction.
+- **Max DLSS Toggle Full Revert:** Turning off **Max DLSS** now cleanly reverts `RenderVKRTShadowMaskScale` and `RenderVKDlssFullResSignalsMode` alongside all other Max DLSS overrides.
+- **No-Copy Transfer-Only Object Drop Sync Fix:** Fixed large no-copy inventory-to-object transfers leaving "ghost" items in local inventory by deferring folder invalidation until after verified drop completion.
 - **Bluetooth stereo stays crisp:** `llwebrtc.dll` patched (`AudioCategory_Communications` -> `Media`) so headsets don't get forced into 16 kHz mono HFP mode.
 - **True `SendSelectionBeam` privacy:** Turning off *Let others see my selection beam* now suppresses `SPIRAL`, `EDIT`, and `POINTAT` target packets too.
 - **Split audio & media auto-play:** Keep parcel music auto-playing while making MOAP prim boards wait until you click them.
@@ -486,7 +492,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.2", help="Release tag name (e.g. v1.7.0.34-dog.2)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.3", help="Release tag name (e.g. v1.7.0.34-dog.3)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)

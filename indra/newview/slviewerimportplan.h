@@ -57,6 +57,7 @@ enum ECategory
     CAT_KEYS,               // key_bindings.xml (Black Dragon: controls.xml), merged
     CAT_CONTACT_SETS,       // settings_friends_groups.xml (Firestorm contact sets)
     CAT_TELEPORT_HISTORY,   // teleport_history.txt (per account)
+    CAT_LOCATION_HISTORY,   // typed_locations.txt (per account)
     CAT_GRAPHICS_PRESETS,   // presets/graphic/*.xml, compatible keys only
     CAT_CAMERA_PRESETS,     // presets/camera/*.xml; Black Dragon camera/*.xml converted
     CAT_POSES,              // Firestorm poser poses (poses/**)
@@ -119,6 +120,7 @@ private:
     void buildKeys();
     void buildContactSets();
     void buildTeleportHistory();
+    void buildLocationHistory();
     void buildPresets();
     void buildCopiedFiles(ECategory cat, const std::string& sub_dir, const std::vector<std::string>& extensions);
     void buildAutoReplace();

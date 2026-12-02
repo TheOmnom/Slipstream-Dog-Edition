@@ -1,9 +1,9 @@
 {
-  "build": "1.7.0.3402",
-  "label": "1.7.0.34 (dog.2)",
-  "notes_url": "https://github.com/TheOmnom/Slipstream-Dog-Edition/releases/tag/v1.7.0.34-dog.2",
+  "build": "1.7.0.3403",
+  "label": "1.7.0.34 (dog.3)",
+  "notes_url": "https://github.com/TheOmnom/Slipstream-Dog-Edition/releases/tag/v1.7.0.34-dog.3",
   "downloads": {
-    "windows_setup": "https://github.com/TheOmnom/Slipstream-Dog-Edition/releases/download/v1.7.0.34-dog.2/Slipstream_Dog-Edition_1.7.0.34_Setup.exe",
-    "windows_zip": "https://github.com/TheOmnom/Slipstream-Dog-Edition/releases/download/v1.7.0.34-dog.2/Slipstream_Dog-Edition_1.7.0.34_win64.zip"
+    "windows_setup": "https://github.com/TheOmnom/Slipstream-Dog-Edition/releases/download/v1.7.0.34-dog.3/Slipstream_Dog-Edition_1.7.0.34_Setup.exe",
+    "windows_zip": "https://github.com/TheOmnom/Slipstream-Dog-Edition/releases/download/v1.7.0.34-dog.3/Slipstream_Dog-Edition_1.7.0.34_win64.zip"
   }
 }

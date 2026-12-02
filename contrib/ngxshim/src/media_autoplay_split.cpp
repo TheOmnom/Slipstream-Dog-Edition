@@ -234,9 +234,9 @@ bool resolveAndHookSEH()
         g_ppMusicAutoPlayCtrl = reinterpret_cast<void**>(base + slip_rvas::RVA_MUSIC_AUTOPLAY_CTRL_PTR);
 
         // Hook 1: LLViewerMediaImpl::isAutoPlayable (19-byte prologue)
-        static const uint8_t kExpIsAutoPlayable[19] = {
-            0x55, 0x56, 0x57, 0x53,
-            0x48, 0x81, 0xEC, 0x98, 0x00, 0x00, 0x00,
+        static const uint8_t kExpIsAutoPlayable[21] = {
+            0x55, 0x41, 0x56, 0x56, 0x57, 0x53,
+            0x48, 0x81, 0xEC, 0xA0, 0x00, 0x00, 0x00,
             0x48, 0x8D, 0xAC, 0x24, 0x80, 0x00, 0x00, 0x00
         };
         g_origIsAutoPlayable = reinterpret_cast<FnIsAutoPlayable>(

@@ -602,7 +602,7 @@ bool resolveAndHookMeshAutofillSEH()
         // 2. LLModelPreview::lookupLODModelFiles (19 bytes)
         static const uint8_t kExpLookupLod[19] = {
             0x55, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x53,
-            0x48, 0x81, 0xEC, 0x18, 0x02, 0x00, 0x00
+            0x48, 0x81, 0xEC, 0x18, 0x04, 0x00, 0x00
         };
         g_origLookupLODFiles = reinterpret_cast<FnLookupLODModelFiles>(
             installInlineDetour(base + slip_rvas::RVA_MODEL_PREVIEW_LOOKUP_LOD, reinterpret_cast<void*>(&Hook_LLModelPreview_lookupLODModelFiles),

@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DOG_GITHUB_REPO = "TheOmnom/Slipstream-Dog-Edition"
 DOG_FEED_URL = f"https://raw.githubusercontent.com/{DOG_GITHUB_REPO}/main/docs/update-feed.json"
 DOG_RELEASES_URL = f"https://github.com/{DOG_GITHUB_REPO}/releases"
-DEFAULT_DOG_TAG = "v1.7.0.34-dog.2"
+DEFAULT_DOG_TAG = "v1.7.0.34-dog.3"
 
 
 def compute_feed_build(viewer_version: str, dog_tag: str) -> str:

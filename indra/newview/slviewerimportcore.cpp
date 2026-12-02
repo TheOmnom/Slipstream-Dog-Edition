@@ -1239,4 +1239,17 @@ Stats importChatLogs(const std::vector<fs::path>& src_dirs, const fs::path& dst_
     }
     return st;
 }
+
+SourceAccount makeCustomAccount(const fs::path& account_dir)
+{
+    SourceAccount a;
+    a.name = utf8(account_dir.filename());
+    if (a.name.empty()) a.name = utf8(account_dir);
+    a.settings_dir = account_dir;
+    a.chat_dir = account_dir;
+    a.chat_dirs = { account_dir };
+    a.transcript_count = countTranscripts(account_dir);
+    a.chat_search.push_back("Custom folder " + utf8(account_dir) + ": " + std::to_string(a.transcript_count) + " transcript file(s)");
+    return a;
+}
 }

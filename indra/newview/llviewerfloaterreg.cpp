@@ -320,6 +320,7 @@ public:
             "region_tracker",
             "sl_ao",
             "sl_ao_editor",
+            "sl_fs_ao",
             "sl_weather",
             "sound_explorer"
         };
@@ -484,6 +485,7 @@ void LLViewerFloaterReg::registerFloaters()
     LLFloaterReg::add("gesture_sets", "floater_gesture_sets.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterGestureSets>);
     LLFloaterReg::add("wearable_favorites", "floater_wearable_favorites.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterWearableFavorites>);
     LLFloaterReg::add("sl_ao", "floater_sl_ao.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterAO>);
+    LLFloaterReg::add("sl_fs_ao", "floater_fs_ao.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterFSAO>);
     LLFloaterReg::add("sl_ao_editor", "floater_sl_ao_editor.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterAOEditor>);
     LLFloaterReg::add("sl_ao_ignored", "floater_sl_ao_ignored.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterAOIgnored>);
     LLFloaterReg::add("sl_ao_import_object", "floater_sl_ao_import_object.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterAOObjectImport>);

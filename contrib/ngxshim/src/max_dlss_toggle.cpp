@@ -146,6 +146,7 @@ struct SavedSnapshot
     uint32_t renderVKDlssRR             = 2;
     uint32_t renderVKTexCompression     = 4;
     float    renderVKTAAMipBias         = -0.5f;
+    float    renderVKRTShadowMaskScale  = 0.5f;
 };
 
 std::wstring getSnapshotPath()
@@ -188,6 +189,7 @@ bool loadSnapshot(SavedSnapshot& out)
         else if (k == "RenderVKDlssRayReconstruction")  { out.renderVKDlssRR = static_cast<uint32_t>(std::strtoul(v.c_str(), nullptr, 10)); }
         else if (k == "RenderVKTextureCompression")  { out.renderVKTexCompression = static_cast<uint32_t>(std::strtoul(v.c_str(), nullptr, 10)); }
         else if (k == "RenderVKTAAMipBias")          { out.renderVKTAAMipBias = static_cast<float>(std::atof(v.c_str())); }
+        else if (k == "RenderVKRTShadowMaskScale")   { out.renderVKRTShadowMaskScale = static_cast<float>(std::atof(v.c_str())); }
     }
     return sawActive && out.active;
 }
@@ -211,6 +213,7 @@ bool saveSnapshot(const SavedSnapshot& s)
         out << "RenderVKDlssRayReconstruction=" << s.renderVKDlssRR << "\n";
         out << "RenderVKTextureCompression=" << s.renderVKTexCompression << "\n";
         out << "RenderVKTAAMipBias=" << s.renderVKTAAMipBias << "\n";
+        out << "RenderVKRTShadowMaskScale=" << s.renderVKRTShadowMaskScale << "\n";
     }
     MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
     return true;
@@ -246,12 +249,14 @@ void applyMaxDlssState(bool enabled)
             snap.renderVKDlssRR             = getU32("RenderVKDlssRayReconstruction");
             snap.renderVKTexCompression     = getU32("RenderVKTextureCompression");
             snap.renderVKTAAMipBias         = getF32("RenderVKTAAMipBias");
+            snap.renderVKRTShadowMaskScale  = getF32("RenderVKRTShadowMaskScale");
             saveSnapshot(snap);
-            logFmt(0, "[MaxDLSS] Saved previous settings (Upscaler=%u GI=%u RTRefl=%u AO=%u HalfAO=%d Mirrors=%d FullRes=%u RR=%u TexComp=%u MipBias=%.2f)",
+            logFmt(0, "[MaxDLSS] Saved previous settings (Upscaler=%u GI=%u RTRefl=%u AO=%u HalfAO=%d Mirrors=%d FullRes=%u RR=%u TexComp=%u MipBias=%.2f RTShadowScale=%.2f)",
                    snap.renderVKUpscaler, snap.renderVKGI, snap.renderVKRTReflections, snap.renderVKAOMethod,
                    snap.renderVKAOHalfRes ? 1 : 0, snap.renderVKRTMirrors ? 1 : 0,
                    snap.renderVKDlssFullResSignals, snap.renderVKDlssRR,
-                   snap.renderVKTexCompression, snap.renderVKTAAMipBias);
+                   snap.renderVKTexCompression, snap.renderVKTAAMipBias,
+                   snap.renderVKRTShadowMaskScale);
         }
 
         // If user is not already on a DLSS mode (7..11), enable DLSS DLAA (7).
@@ -267,12 +272,13 @@ void applyMaxDlssState(bool enabled)
         setU32("RenderVKAOMethod", 2);
         setBool("RenderVKAOHalfRes", false);
         setBool("RenderVKRTMirrors", true);
-        setU32("RenderVKDlssFullResSignalsMode", 2);
+        setU32("RenderVKDlssFullResSignalsMode", 1);
         setU32("RenderVKDlssRayReconstruction", 2);
         setU32("RenderVKTextureCompression", 1);
         setF32("RenderVKTAAMipBias", -0.75f);
+        setF32("RenderVKRTShadowMaskScale", 1.0f);
 
-        logMsg(0, "[MaxDLSS] Enabled Max DLSS (RT GI=3, RT Reflections=1, Full-Res RTAO, RT Mirrors, Full-Res DLSS Signals, RR=Auto, BC7 HQ, MipBias=-0.75)");
+        logMsg(0, "[MaxDLSS] Enabled Max DLSS (RT GI=3, RT Reflections=1, Full-Res RTAO, RT Mirrors, Full-Res RT Shadows, Full-Res DLSS Signals=On, RR=Auto, BC7 HQ, MipBias=-0.75)");
     }
     else
     {
@@ -290,12 +296,14 @@ void applyMaxDlssState(bool enabled)
             setU32("RenderVKDlssRayReconstruction", snap.renderVKDlssRR);
             setU32("RenderVKTextureCompression", snap.renderVKTexCompression);
             setF32("RenderVKTAAMipBias", snap.renderVKTAAMipBias);
+            setF32("RenderVKRTShadowMaskScale", snap.renderVKRTShadowMaskScale);
             clearSnapshotFile();
-            logFmt(0, "[MaxDLSS] Disabled Max DLSS -> reverted settings (Upscaler=%u GI=%u RTRefl=%u AO=%u HalfAO=%d Mirrors=%d FullRes=%u RR=%u TexComp=%u MipBias=%.2f)",
+            logFmt(0, "[MaxDLSS] Disabled Max DLSS -> reverted settings (Upscaler=%u GI=%u RTRefl=%u AO=%u HalfAO=%d Mirrors=%d FullRes=%u RR=%u TexComp=%u MipBias=%.2f RTShadowScale=%.2f)",
                    snap.renderVKUpscaler, snap.renderVKGI, snap.renderVKRTReflections, snap.renderVKAOMethod,
                    snap.renderVKAOHalfRes ? 1 : 0, snap.renderVKRTMirrors ? 1 : 0,
                    snap.renderVKDlssFullResSignals, snap.renderVKDlssRR,
-                   snap.renderVKTexCompression, snap.renderVKTAAMipBias);
+                   snap.renderVKTexCompression, snap.renderVKTAAMipBias,
+                   snap.renderVKRTShadowMaskScale);
         }
     }
 

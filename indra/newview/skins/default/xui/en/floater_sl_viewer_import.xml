@@ -34,6 +34,7 @@
     <floater.string name="cat_keys">Key bindings (merged)</floater.string>
     <floater.string name="cat_contact_sets">Contact sets</floater.string>
     <floater.string name="cat_teleport_history">Teleport history</floater.string>
+    <floater.string name="cat_location_history">Location history (typed)</floater.string>
     <floater.string name="cat_graphics_presets">Graphics presets</floater.string>
     <floater.string name="cat_camera_presets">Camera presets</floater.string>
     <floater.string name="cat_poses">Poser poses</floater.string>
@@ -59,7 +60,17 @@
      left_pad="4"
      name="source_viewer"
      top_delta="-4"
-     width="702" />
+     width="606" />
+    <button
+     follows="right|top"
+     height="23"
+     label="Browse..."
+     layout="topleft"
+     left_pad="6"
+     name="browse_folder_btn"
+     tool_tip="Choose any viewer data folder or per-account folder (e.g. a Firestorm backup or custom location)"
+     top_delta="0"
+     width="90" />
     <text
      follows="left|top"
      height="16"

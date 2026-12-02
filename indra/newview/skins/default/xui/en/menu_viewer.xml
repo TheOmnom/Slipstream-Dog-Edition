@@ -729,11 +729,9 @@
        label="AO Control..."
        name="SL AO Control">
         <menu_item_check.on_check
-         function="Floater.Visible"
-         parameter="sl_ao" />
+         function="SLAO.IsControlVisible" />
         <menu_item_check.on_click
-         function="Floater.Toggle"
-         parameter="sl_ao" />
+         function="SLAO.ToggleControl" />
       </menu_item_check>
       <menu_item_check
        label="AO Editor..."
@@ -896,11 +894,9 @@
          label="AO Control..."
          name="SL AO Control">
             <menu_item_check.on_check
-             function="Floater.Visible"
-             parameter="sl_ao" />
+             function="SLAO.IsControlVisible" />
             <menu_item_check.on_click
-             function="Floater.Toggle"
-             parameter="sl_ao" />
+             function="SLAO.ToggleControl" />
         </menu_item_check>
         <menu_item_check
          label="AO Editor..."

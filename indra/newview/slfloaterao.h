@@ -38,6 +38,8 @@
 class LLButton;
 class LLCheckBoxCtrl;
 class LLComboBox;
+class LLFilterEditor;
+class LLPanel;
 class LLScrollListCtrl;
 class LLSpinCtrl;
 class LLTextBox;
@@ -215,6 +217,85 @@ private:
     LLScrollListCtrl* mScriptedList = nullptr;
     bool mDirty = true;
     boost::signals2::scoped_connection mSetsConnection;
+};
+
+// Optional Firestorm-style compact / expandable AO controller with instant
+// animation filtering, local preview, and Firestorm #AO options import.
+class SLFloaterFSAO : public LLFloater
+{
+    LOG_CLASS(SLFloaterFSAO);
+public:
+    SLFloaterFSAO(const LLSD& key);
+    ~SLFloaterFSAO() override;
+
+    bool postBuild() override;
+    void onOpen(const LLSD& key) override;
+    void onClose(bool app_quitting) override;
+    void draw() override;
+    bool handleDragAndDrop(S32 x, S32 y, MASK mask, bool drop,
+                           EDragAndDropType cargo_type, void* cargo_data,
+                           EAcceptance* accept, std::string& tooltip_msg) override;
+
+private:
+    void applyExpandedLayout();
+    void refreshSets();
+    void refreshStates();
+    void refreshAnims();
+    void refreshOptions();
+    void refreshStatus();
+
+    LLUUID getSelectedSetID() const;
+    SLAO::EState getSelectedState() const;
+    LLUUID getSelectedAnimItem() const;
+    bool canEdit() const;
+
+    void onSetSelected();
+    void onStateSelected();
+    void onAnimSelected();
+    void onNewSet();
+    void onRenameSet();
+    void onDeleteSet();
+    void onActivateSet();
+    void onImport();
+    void onMoveAnim(S32 delta);
+    void onRemoveAnim();
+    void onPreviewAnim();
+    void onStateConfigChanged();
+    void onSetOptionsChanged();
+
+    LLCheckBoxCtrl*   mEnabledCheck = nullptr;
+    LLComboBox*       mSetCombo = nullptr;
+    LLCheckBoxCtrl*   mSitCheck = nullptr;
+    LLButton*         mPauseBtn = nullptr;
+    LLButton*         mExpandBtn = nullptr;
+    LLTextBox*        mStatusText = nullptr;
+    LLPanel*          mExpandedPanel = nullptr;
+
+    LLScrollListCtrl* mSetList = nullptr;
+    LLScrollListCtrl* mStateList = nullptr;
+    LLScrollListCtrl* mAnimList = nullptr;
+    LLFilterEditor*   mAnimFilter = nullptr;
+    LLCheckBoxCtrl*   mCycleCheck = nullptr;
+    LLCheckBoxCtrl*   mRandomCheck = nullptr;
+    LLCheckBoxCtrl*   mPickOnEntryCheck = nullptr;
+    LLSpinCtrl*       mIntervalSpin = nullptr;
+    LLCheckBoxCtrl*   mSitOverrideCheck = nullptr;
+    LLCheckBoxCtrl*   mSmartSitCheck = nullptr;
+    LLCheckBoxCtrl*   mNoMouselookCheck = nullptr;
+    LLCheckBoxCtrl*   mNoTypingCheck = nullptr;
+    LLButton*         mPreviewBtn = nullptr;
+
+    LLUUID            mSelectedSet;
+    S32               mSelectedState = SLAO::STAND;
+    S32               mMarkedState = SLAO::STATE_NONE;
+    std::string       mAnimMarkerKey;
+    std::string       mAnimFilterText;
+    bool              mExpanded = false;
+    bool              mSetsDirty = true;
+    bool              mStatusDirty = true;
+    boost::signals2::scoped_connection mSetsConnection;
+    boost::signals2::scoped_connection mEngineConnection;
+    boost::signals2::scoped_connection mImportConnection;
 };
 
 #endif // SL_FLOATERAO_H

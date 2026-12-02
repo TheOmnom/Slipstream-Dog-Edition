@@ -91,6 +91,8 @@ std::string sandboxHint(const Sandbox& sandbox, const std::string& folder);
 std::string dirProblem(const fs::path& dir);
 
 std::vector<SourceAccount> findAccounts(const SourceViewer& viewer);
+// Build a direct SourceAccount for a user-picked folder (account folder or chat log folder).
+SourceAccount makeCustomAccount(const fs::path& account_dir);
 
 // LL transcript file name for a (possibly Firestorm legacy-named) transcript file name.
 // "John Smith.txt" -> "john_smith.txt", "John-2024-05.txt" -> "john-2024-05.txt",

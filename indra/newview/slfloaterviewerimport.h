@@ -54,8 +54,12 @@ public:
     static bool hasViewerData(const std::string& viewer_id);
     // Open the importer with that viewer selected (the first of its data directories).
     static void showForViewer(const std::string& viewer_id);
+    // Open the importer focused on teleport history, location history and chat logs.
+    static void showForLogsOnly(const std::string& viewer_id = "firestorm");
     // Select the first data directory of that viewer, if found.
     void selectViewer(const std::string& viewer_id);
+    // Focus only log categories (teleport history, location history, chat transcripts).
+    void selectLogsOnly();
     // Our per-account directory name ("john_smith"), as other viewers name theirs; empty before login.
     static std::string currentAccountName();
 
@@ -66,6 +70,8 @@ private:
     void onViewerChanged();
     void onAccountChanged();
     void rebuildPlan();
+    void onBrowseFolder();
+    void onFolderPicked(const std::vector<std::string>& filenames);
 
     void refreshCategories();
     void refreshItems();
@@ -102,6 +108,7 @@ private:
     bool                                 mRefreshPending = false;
     S32                                  mCategory = slimport::CAT_SETTINGS;
     std::string                          mFilterText;
+    slimport::fs::path                   mCustomAccountDir;
 };
 
 #endif

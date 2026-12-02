@@ -46,6 +46,7 @@
 #include "llsdutil.h"
 #include "lltrans.h"
 #include "llviewerinventory.h"
+#include "slaoengine.h"
 
 using namespace SLAO;
 
@@ -1861,4 +1862,195 @@ void SLAOSets::ensureCopiesFolder(const LLUUID& set_id, std::function<void(const
         [completed](const LLUUID& id) { completed(id, false); }); }
     catch (const std::bad_alloc&) {}
     if (!inventory_operation_admitted(admission)) completed(LLUUID::null, true);
+}
+
+SLAOSets::FirestormImportResult SLAOSets::importFirestormOptions(bool activate_default)
+{
+    FirestormImportResult result;
+    if (!mLoaded || !gInventory.isInventoryUsable())
+    {
+        return result;
+    }
+
+    rescan();
+    const LLUUID fs_root = findOtherViewerRoot();
+    if (fs_root.isNull())
+    {
+        return result;
+    }
+
+    auto split_colon_flags = [](const std::string& raw) -> std::vector<std::string>
+    {
+        std::vector<std::string> out;
+        const std::string::size_type colon = raw.find(':');
+        if (colon == std::string::npos)
+        {
+            return out;
+        }
+        std::istringstream ss(raw.substr(colon + 1));
+        std::string tok;
+        while (std::getline(ss, tok, ':'))
+        {
+            LLStringUtil::trim(tok);
+            LLStringUtil::toUpper(tok);
+            if (!tok.empty())
+            {
+                out.push_back(tok);
+            }
+        }
+        return out;
+    };
+
+    auto is_unsigned_number = [](const std::string& s) -> bool
+    {
+        if (s.empty()) return false;
+        bool dot = false;
+        for (char c : s)
+        {
+            if (c == '.' && !dot) { dot = true; continue; }
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
+    };
+
+    LLInventoryModel::cat_array_t* set_cats = nullptr;
+    LLInventoryModel::item_array_t* root_items = nullptr;
+    gInventory.getDirectDescendentsOf(fs_root, set_cats, root_items);
+    if (!set_cats)
+    {
+        return result;
+    }
+
+    for (const LLPointer<LLViewerInventoryCategory>& set_cat : *set_cats)
+    {
+        auto it = mSets.find(set_cat->getUUID());
+        if (it == mSets.end())
+        {
+            continue;
+        }
+        ++result.mSetsFound;
+
+        SLAOSet set = it->second;
+        for (const std::string& flag : split_colon_flags(set_cat->getName()))
+        {
+            if (flag == "SO" || flag == "SO1" || flag == "SIT" || flag == "SIT1") set.mSitOverride = true;
+            else if (flag == "SO0" || flag == "NOSIT" || flag == "SIT0") set.mSitOverride = false;
+            else if (flag == "SS" || flag == "SS1" || flag == "SMARTSIT") set.mSmartSit = true;
+            else if (flag == "SS0" || flag == "NOSMARTSIT") set.mSmartSit = false;
+            else if (flag == "ML" || flag == "ML1" || flag == "MOUSELOOK") set.mNoStandsInMouselook = true;
+            else if (flag == "ML0" || flag == "NOMOUSELOOK") set.mNoStandsInMouselook = false;
+            else if (flag == "TY" || flag == "TY1" || flag == "TYPING") set.mNoStandsWhileTyping = true;
+            else if (flag == "TY0" || flag == "NOTYPING") set.mNoStandsWhileTyping = false;
+            else if (flag == "DEFAULT" || flag == "DF" || flag == "DEF")
+            {
+                result.mDefaultSetID = set.mFolderID;
+                result.mDefaultSetName = set.mName;
+            }
+        }
+
+        LLInventoryModel::cat_array_t* state_cats = nullptr;
+        LLInventoryModel::item_array_t* set_items = nullptr;
+        gInventory.getDirectDescendentsOf(set.mFolderID, state_cats, set_items);
+        if (state_cats)
+        {
+            for (const LLPointer<LLViewerInventoryCategory>& state_cat : *state_cats)
+            {
+                const EState state = stateFromFolderName(state_cat->getName());
+                if (state == STATE_NONE)
+                {
+                    continue;
+                }
+                const std::vector<std::string> flags = split_colon_flags(state_cat->getName());
+                if (flags.empty())
+                {
+                    continue;
+                }
+
+                SLAOStateConfig& cfg = set.mStateConfig[state];
+                bool all_numeric = true;
+                for (const std::string& f : flags)
+                {
+                    if (!is_unsigned_number(f))
+                    {
+                        all_numeric = false;
+                        break;
+                    }
+                }
+
+                if (all_numeric)
+                {
+                    if (flags.size() >= 1) cfg.mCycle = (std::atoi(flags[0].c_str()) != 0);
+                    if (flags.size() >= 2) cfg.mRandom = (std::atoi(flags[1].c_str()) != 0);
+                    if (flags.size() >= 3)
+                    {
+                        const F32 secs = (F32)std::atof(flags[2].c_str());
+                        if (secs > 0.f) cfg.mInterval = llclamp(secs, 1.f, 3600.f);
+                    }
+                }
+                else
+                {
+                    bool cy_explicit = false;
+                    for (const std::string& f : flags)
+                    {
+                        if (f == "CY" || f == "CY1") { cfg.mCycle = true; cy_explicit = true; }
+                        else if (f == "CY0") { cfg.mCycle = false; cy_explicit = true; }
+                        else if (f == "RD" || f == "RD1") { cfg.mRandom = true; }
+                        else if (f == "RD0") { cfg.mRandom = false; }
+                        else if (f == "PE" || f == "PE1") { cfg.mPickOnEntry = true; }
+                        else if (f == "PE0") { cfg.mPickOnEntry = false; }
+                        else if (f.size() > 2 && f[0] == 'C' && f[1] == 'T' && is_unsigned_number(f.substr(2)))
+                        {
+                            const F32 secs = (F32)std::atof(f.substr(2).c_str());
+                            if (secs > 0.f)
+                            {
+                                cfg.mInterval = llclamp(secs, 1.f, 3600.f);
+                                if (!cy_explicit) cfg.mCycle = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        mSets[set.mFolderID] = set;
+        storeOptions(set);
+        ++result.mSetsUpdated;
+    }
+
+    saveToDisk();
+    notifyChanged();
+
+    if (activate_default && result.mDefaultSetID.notNull() && SLAOEngine::instanceExists())
+    {
+        SLAOEngine::instance().selectSet(result.mDefaultSetID);
+    }
+
+    return result;
+}
+
+void SLAOSets::importFirestormOptionsInteractive()
+{
+    LLSD args;
+    if (!mLoaded || !gInventory.isInventoryUsable())
+    {
+        args["MESSAGE"] = "Log in and wait for inventory to load before importing Firestorm AO sets.";
+        LLNotificationsUtil::add("GenericAlert", args);
+        return;
+    }
+
+    const FirestormImportResult res = importFirestormOptions(true);
+    if (res.mSetsFound == 0)
+    {
+        args["MESSAGE"] = "No #Firestorm/#AO sets were found in your inventory yet.\n\nNote: Sets already in #Firestorm/#AO appear automatically in Slipstream's AO Controller/Editor once inventory finishes loading, and you can also drag or import any ZHAO-II/Oracul AO notecard there.";
+    }
+    else
+    {
+        std::string msg = llformat("Imported Firestorm AO options for %d set(s) from #Firestorm/#AO non-destructively (folder names were not changed).", res.mSetsUpdated);
+        if (!res.mDefaultSetName.empty())
+        {
+            msg += "\nActivated Firestorm default set: " + res.mDefaultSetName;
+        }
+        args["MESSAGE"] = msg;
+    }
+    LLNotificationsUtil::add("GenericAlert", args);
 }

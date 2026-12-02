@@ -108,8 +108,7 @@
            icon="Command_AO_Icon"
            label_ref="Command_AO_Label"
            tooltip_ref="Command_AO_Tooltip"
-           execute_function="Floater.ToggleOrBringToFront"
-           execute_parameters="sl_ao"
+           execute_function="SLAO.ToggleControl"
            is_running_function="SLAO.IsEnabled"
            is_running_parameters="ao"
            />

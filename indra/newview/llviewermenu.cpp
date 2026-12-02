@@ -10840,6 +10840,22 @@ void initialize_menus()
     // Client AO (#496)
     commit.add("SLAO.Toggle", [](LLUICtrl*, const LLSD&) { SLAOEngine::instance().toggle(); });
     enable.add("SLAO.IsEnabled", [](LLUICtrl*, const LLSD&) { return SLAOEngine::instanceExists() && SLAOEngine::instance().isEnabled(); });
+    commit.add("SLAO.ToggleControl", [](LLUICtrl*, const LLSD&)
+        {
+            const bool use_fs = gSavedSettings.getBOOL("SlipstreamFirestormAOController");
+            const char* active = use_fs ? "sl_fs_ao" : "sl_ao";
+            const char* other  = use_fs ? "sl_ao" : "sl_fs_ao";
+            if (LLFloater* old = LLFloaterReg::findInstance(other))
+            {
+                if (old->getVisible()) old->closeFloater();
+            }
+            LLFloaterReg::toggleInstanceOrBringToFront(active);
+        });
+    enable.add("SLAO.IsControlVisible", [](LLUICtrl*, const LLSD&)
+        {
+            const bool use_fs = gSavedSettings.getBOOL("SlipstreamFirestormAOController");
+            return LLFloaterReg::instanceVisible(use_fs ? "sl_fs_ao" : "sl_ao");
+        });
 
     // File menu
     init_menu_file();

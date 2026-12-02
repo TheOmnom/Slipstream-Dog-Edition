@@ -231,7 +231,7 @@ bool resolveAndHookSelectionBeamSEH()
         // LLHUDManager::sendEffects at slip_rvas::RVA_HUD_SEND_EFFECTS (19-byte prologue, zero RIP-rel)
         static const uint8_t kExpSendEffects[19] = {
             0x55, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x53,
-            0x48, 0x81, 0xEC, 0x48, 0x01, 0x00, 0x00
+            0x48, 0x81, 0xEC, 0x68, 0x01, 0x00, 0x00
         };
         uint8_t* target = base + slip_rvas::RVA_HUD_SEND_EFFECTS;
         if (std::memcmp(target, kExpSendEffects, sizeof(kExpSendEffects)) != 0)

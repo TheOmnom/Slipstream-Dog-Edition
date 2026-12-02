@@ -13117,9 +13117,17 @@ void pdnProjSample(uint li, vec2 npx, out ShadowSample S)
     S.radius = soft;
     S.tmax = 0.0;
     S.nRays = 1u;   // (projShadowRayCore max_n = 1)
-    S.noise = soft > 0.0 ? vec2(fract(projIGN(npx) + rt_noise_shift.x),
-                                6.2831853 * fract(projIGN(npx.yx + vec2(17.0, 59.0)) + rt_noise_shift.y))
-                         : vec2(0.0);
+    if (soft > 0.0)
+    {
+        const uvec2 npu = uvec2(ivec2(floor(npx)));
+        uint ns = pdnPcg(npu.x * 2731u ^ pdnPcg(npu.y * 6151u + li * 977u + 0x9e3779b9u));
+        S.noise = vec2(fract(pdnRand(ns) + rt_noise_shift.x),
+                       6.2831853 * fract(pdnRand(ns) + rt_noise_shift.y));
+    }
+    else
+    {
+        S.noise = vec2(0.0);
+    }
 }
 #endif
 
@@ -15477,7 +15485,7 @@ void DEFER_MAIN()
     // ==== (#1031) THE SELECTION, AS SELECT LEFT IT (the descriptor; the layout at its declaration), the
     //      gate, the visibilities VIS stored. The end-of-texel words -- nCand, fMove, the split ids, the
     //      ReSTIR view's -- are read after the samples ====
-    const PdnSelD sel = pdnSelLoad(sdi, sd0);
+    PdnSelD sel = pdnSelLoad(sdi, sd0);
     const uint gateM = pdn_sel[sdi + 3u].z;
     const uint vslots = pdnVisSlots();
     const uint vbase = pdnVisBase(D) + pdnTexel(m, D) * vslots;
@@ -15500,6 +15508,7 @@ void DEFER_MAIN()
     // it fully blocked (rvOccLi), one that reached it (rvVisLi) -- the reservoir store after the loop
     uint rvOccLi = 0xFFFFFFFFu, rvVisLi = 0xFFFFFFFFu;
     bool casterMoved = false;
+    bool exactStoch = false;
     uint repLight = 0u;     // (THE MOVER REPORT: the reported sample's light key, deferMotReportKey; 0 = none)
     bool repMover = false;  // (... a moving caster blocked it)
     [[dont_unroll]] for (uint si = 0u; si < nProj + spN + nOcP; ++si)
@@ -15526,6 +15535,7 @@ void DEFER_MAIN()
                 if (!rsEmTerms(li - REGIR_EM_KEY, P, s.N, diffuseColor, dt)) continue;
                 st = vec3(0.0); pd = 0.0;
                 ++emRays;
+                if (!ocP && spT < 0) exactStoch = true;
             }
             else
             {
@@ -15533,6 +15543,7 @@ void DEFER_MAIN()
                     continue;
                 if (max(max(dt.r, dt.g), dt.b) + max(max(st.r, st.g), st.b) <= 0.0) continue;   // (a black gobo texel: no ray)
                 sLi = li;
+                if (!ocP && spT < 0 && pdnSampleDisc(li) > 0.0) exactStoch = true;
             }
         }
         // (#1031) the visibility VIS traced for this sample (the receiver rules, the facing gate, the walk)
@@ -15697,6 +15708,7 @@ void DEFER_MAIN()
     const vec2 dS = pdnPrevDelta(P, m, vec2(D), pw);
     vec2 dV = dS;
     if (hitDist > 0.0) dV = pdnPrevDelta(P + normalize(P - pc.u_cam_time.xyz) * hitDist, m, vec2(D), pwv);
+    if (exactStoch) sel.exact = false;
     // (w: the moved lights' share x 255, clean_dn_temporal.comp's moving-light rule; 0 = none)
     imageStore(uPdnMot, PDN_MOT(m), uvec4(packHalf2x16(dS), packHalf2x16(dV), floatBitsToUint(pw),
                                  uint(clamp(fMove, 0.0, 1.0) * 255.0 + 0.5) | (casterMoved ? 256u : 0u)

@@ -66,6 +66,7 @@
 #include "llhttpconstants.h"
 #include "llinventorydefines.h"
 #include "llinventorymodel.h"
+#include "llinventorymodelbackgroundfetch.h"
 #include "llnotificationsutil.h"
 #include "lltrans.h"
 #include "llviewerinventory.h"
@@ -372,6 +373,12 @@ namespace
                 return EPresence::InTrash;
             }
             // Mirror the server's copy into the local model (a no-copy send deleted it).
+            const bool was_missing = (gInventory.getItem(item_id) == nullptr);
+            if (was_missing && item->getParentUUID().notNull())
+            {
+                LLInventoryModel::LLCategoryUpdate up(item->getParentUUID(), 1, false);
+                gInventory.accountForUpdate(up);
+            }
             LLPointer<LLViewerInventoryItem> local = new LLViewerInventoryItem(item);
             gInventory.updateItem(local);
             gInventory.notifyObservers();
@@ -482,15 +489,16 @@ namespace
         if (r.no_copy && r.source != LLToolDragAndDrop::SOURCE_LIBRARY)
         {
             // The server moves a no-copy item. Hide it locally (as LL did, so it can't be
-            // dropped twice), and drop the folder's cached version so a viewer that quits
-            // before this drop is verified re-reads the folder at the next login instead
-            // of trusting a cache that lacks the item.
-            if (LLViewerInventoryCategory* cat = gInventory.getCategory(r.parent_id))
-            {
-                cat->setVersion(LLViewerInventoryCategory::VERSION_UNKNOWN);
-            }
+            // dropped twice) and keep the folder's descendent count/version in sync instead
+            // of setting VERSION_UNKNOWN mid-drop (which triggers an immediate AIS folder
+            // fetch before the sim removes the batch, resurrecting items AIS won't prune).
             if (gInventory.getItem(r.item_id))
             {
+                if (r.parent_id.notNull())
+                {
+                    LLInventoryModel::LLCategoryUpdate up(r.parent_id, -1);
+                    gInventory.accountForUpdate(up);
+                }
                 gInventory.deleteObject(r.item_id);
                 gInventory.notifyObservers();
             }
@@ -873,18 +881,56 @@ namespace
             }
         }
 
-        // Re-read the folders whose cached version a no-copy send dropped: restores the
-        // local view of anything the server still has.
-        std::unordered_set<LLUUID> folders;
+        // Defensive sweep: prune any confirmed no-copy item that an external AIS/folder
+        // fetch put back in local inventory while the drop was still running.
+        S32 pruned_ghosts = 0;
         for (const Record& r : t.records)
         {
-            if (r.no_copy && r.parent_id.notNull() && folders.insert(r.parent_id).second)
+            if (r.no_copy && r.source != LLToolDragAndDrop::SOURCE_LIBRARY && r.state == EState::Arrived)
             {
-                if (LLViewerInventoryCategory* cat = gInventory.getCategory(r.parent_id))
+                if (LLViewerInventoryItem* ghost = gInventory.getItem(r.item_id))
                 {
-                    if (cat->getVersion() == LLViewerInventoryCategory::VERSION_UNKNOWN)
+                    const LLUUID parent_id = ghost->getParentUUID();
+                    if (LLViewerInventoryCategory* cat = gInventory.getCategory(parent_id))
                     {
-                        cat->fetch();
+                        if (cat->getVersion() != LLViewerInventoryCategory::VERSION_UNKNOWN
+                            && cat->getDescendentCount() == cat->getViewerDescendentCount())
+                        {
+                            LLInventoryModel::LLCategoryUpdate up(parent_id, -1, false);
+                            gInventory.accountForUpdate(up);
+                        }
+                    }
+                    gInventory.deleteObject(r.item_id, true, false);
+                    ++pruned_ghosts;
+                }
+            }
+        }
+        if (pruned_ghosts > 0)
+        {
+            gInventory.notifyObservers();
+            LL_INFOS("TaskInvDrop") << "drop " << t.id << ": pruned " << pruned_ghosts
+                                    << " arrived no-copy ghost(s) from local inventory" << LL_ENDL;
+        }
+
+        // Only invalidate/refetch folders for unverified, uncertain, refused, or aborted
+        // no-copy sends whose server state isn't already known.
+        std::unordered_set<LLUUID> folders_to_refetch;
+        for (const Record& r : t.records)
+        {
+            if (r.no_copy
+                && r.source != LLToolDragAndDrop::SOURCE_LIBRARY
+                && r.attempts > 0
+                && r.parent_id.notNull()
+                && r.state != EState::Arrived
+                && r.reason != EReason::GaveUp
+                && r.reason != EReason::NotInInventory
+                && r.reason != EReason::ItemGone)
+            {
+                if (folders_to_refetch.insert(r.parent_id).second)
+                {
+                    if (LLViewerInventoryCategory* cat = gInventory.getCategory(r.parent_id))
+                    {
+                        cat->setVersion(LLViewerInventoryCategory::VERSION_UNKNOWN);
                     }
                 }
             }
@@ -900,54 +946,71 @@ namespace
             }
         }
 
-        if (exiting() || (total <= 1 && failed == 0 && t.possible_duplicates == 0))
+        const bool show_toast = !exiting() && !(total <= 1 && failed == 0 && t.possible_duplicates == 0);
+        if (show_toast)
         {
-            return;
+            LLStringUtil::format_map_t args;
+            args["[ADDED]"] = std::to_string(added);
+            args["[TOTAL]"] = std::to_string(total);
+            std::string text = LLTrans::getString("TaskInvDropSummary", args);
+            if (unverified > 0)
+            {
+                LLStringUtil::format_map_t uargs;
+                uargs["[COUNT]"] = std::to_string(unverified);
+                text += "\n" + LLTrans::getString("TaskInvDropUnverifiedCount", uargs);
+            }
+            if (t.possible_duplicates > 0)
+            {
+                LLStringUtil::format_map_t dargs;
+                dargs["[COUNT]"] = std::to_string(t.possible_duplicates);
+                text += "\n" + LLTrans::getString("TaskInvDropPossibleDuplicates", dargs);
+            }
+            size_t lines = 0;
+            for (const Record& r : t.records)
+            {
+                if (r.state != EState::Failed || r.reason == EReason::Unverified)
+                {
+                    continue;
+                }
+                if (lines++ < kToastFailLines)
+                {
+                    text += "\n" + r.name + ": " + reason_text(r.reason, t);
+                }
+            }
+            if (t.overflow > 0 && lines++ < kToastFailLines)
+            {
+                LLStringUtil::format_map_t oargs;
+                oargs["[COUNT]"] = std::to_string(t.overflow);
+                text += "\n" + LLTrans::getString("TaskInvDropOverflow", oargs) + ": " + reason_text(EReason::TooMany, t);
+            }
+            if (lines > kToastFailLines)
+            {
+                LLStringUtil::format_map_t margs;
+                margs["[COUNT]"] = std::to_string(lines - kToastFailLines);
+                text += "\n" + LLTrans::getString("TaskInvDropMore", margs);
+            }
+            LLSD nargs;
+            nargs["MESSAGE"] = text;
+            LLNotificationsUtil::add("TaskInventoryDropResult", nargs);
         }
 
-        LLStringUtil::format_map_t args;
-        args["[ADDED]"] = std::to_string(added);
-        args["[TOTAL]"] = std::to_string(total);
-        std::string text = LLTrans::getString("TaskInvDropSummary", args);
-        if (unverified > 0)
+        if (!exiting() && !folders_to_refetch.empty())
         {
-            LLStringUtil::format_map_t uargs;
-            uargs["[COUNT]"] = std::to_string(unverified);
-            text += "\n" + LLTrans::getString("TaskInvDropUnverifiedCount", uargs);
-        }
-        if (t.possible_duplicates > 0)
-        {
-            LLStringUtil::format_map_t dargs;
-            dargs["[COUNT]"] = std::to_string(t.possible_duplicates);
-            text += "\n" + LLTrans::getString("TaskInvDropPossibleDuplicates", dargs);
-        }
-        size_t lines = 0;
-        for (const Record& r : t.records)
-        {
-            if (r.state != EState::Failed || r.reason == EReason::Unverified)
+            if (!t.verifiable)
             {
-                continue;
+                llcoro::suspendUntilTimeout(kQuietInterval);
             }
-            if (lines++ < kToastFailLines)
+            if (!exiting())
             {
-                text += "\n" + r.name + ": " + reason_text(r.reason, t);
+                for (const LLUUID& folder_id : folders_to_refetch)
+                {
+                    if (gInventory.getCategory(folder_id))
+                    {
+                        LLInventoryModelBackgroundFetch::instance().scheduleFolderFetch(folder_id, true);
+                    }
+                }
             }
         }
-        if (t.overflow > 0 && lines++ < kToastFailLines)
-        {
-            LLStringUtil::format_map_t oargs;
-            oargs["[COUNT]"] = std::to_string(t.overflow);
-            text += "\n" + LLTrans::getString("TaskInvDropOverflow", oargs) + ": " + reason_text(EReason::TooMany, t);
-        }
-        if (lines > kToastFailLines)
-        {
-            LLStringUtil::format_map_t margs;
-            margs["[COUNT]"] = std::to_string(lines - kToastFailLines);
-            text += "\n" + LLTrans::getString("TaskInvDropMore", margs);
-        }
-        LLSD nargs;
-        nargs["MESSAGE"] = text;
-        LLNotificationsUtil::add("TaskInventoryDropResult", nargs);
     }
 
     void run_tracker(U32 id)

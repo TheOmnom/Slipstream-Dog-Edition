@@ -31,6 +31,7 @@
 #include "llcallbacklist.h"
 #include "llcheckboxctrl.h"
 #include "llcombobox.h"
+#include "lldirpicker.h"
 #include "llfiltereditor.h"
 #include "llfloaterreg.h"
 #include "llnotificationsutil.h"
@@ -115,12 +116,14 @@ bool SLFloaterViewerImport::postBuild()
     mPreviewBtn->setCommitCallback([this](LLUICtrl*, const LLSD&) { onPreview(); });
     mImportBtn->setCommitCallback([this](LLUICtrl*, const LLSD&) { onImport(); });
     mUndoBtn->setCommitCallback([this](LLUICtrl*, const LLSD&) { onUndo(); });
+    getChild<LLUICtrl>("browse_folder_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBrowseFolder(); });
     getChild<LLUICtrl>("close_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { closeFloater(); });
     return true;
 }
 
 void SLFloaterViewerImport::onOpen(const LLSD& key)
 {
+    mCustomAccountDir.clear();
     refreshViewers();
     refreshUndo();
 }
@@ -181,6 +184,16 @@ void SLFloaterViewerImport::showForViewer(const std::string& viewer_id)
     }
 }
 
+// static
+void SLFloaterViewerImport::showForLogsOnly(const std::string& viewer_id)
+{
+    if (SLFloaterViewerImport* floater = LLFloaterReg::showTypedInstance<SLFloaterViewerImport>("viewer_import"))
+    {
+        floater->selectViewer(viewer_id);
+        floater->selectLogsOnly();
+    }
+}
+
 void SLFloaterViewerImport::selectViewer(const std::string& viewer_id)
 {
     for (size_t i = 0; i < mViewers.size(); ++i)
@@ -193,6 +206,91 @@ void SLFloaterViewerImport::selectViewer(const std::string& viewer_id)
         }
         return;
     }
+}
+
+void SLFloaterViewerImport::selectLogsOnly()
+{
+    if (!mHavePlan) return;
+    for (S32 c = 0; c < slimport::CAT_COUNT; ++c)
+    {
+        mPlan.mCategoryOn[c] = (c == slimport::CAT_TELEPORT_HISTORY
+                             || c == slimport::CAT_LOCATION_HISTORY
+                             || c == slimport::CAT_CHAT);
+    }
+    S32 focus = slimport::CAT_CHAT;
+    for (slimport::ECategory c : { slimport::CAT_TELEPORT_HISTORY, slimport::CAT_LOCATION_HISTORY, slimport::CAT_CHAT })
+    {
+        if (mPlan.count(c, slimport::STATUS_OFFER) + mPlan.count(c, slimport::STATUS_SAME) + mPlan.count(c, slimport::STATUS_SKIP) > 0)
+        {
+            focus = (S32)c;
+            break;
+        }
+    }
+    mCategory = focus;
+    refreshCategories();
+    refreshItems();
+}
+
+void SLFloaterViewerImport::onBrowseFolder()
+{
+    LLHandle<LLFloater> handle = getHandle();
+    (new LLDirPickerThread([handle](const std::vector<std::string>& filenames, const std::string&)
+    {
+        if (SLFloaterViewerImport* self = static_cast<SLFloaterViewerImport*>(handle.get()))
+        {
+            self->onFolderPicked(filenames);
+        }
+    }, std::string()))->getFile();
+}
+
+void SLFloaterViewerImport::onFolderPicked(const std::vector<std::string>& filenames)
+{
+    if (filenames.empty() || filenames[0].empty()) return;
+    const slimport::fs::path picked = fsyspath(filenames[0]);
+    std::error_code ec;
+    if (!slimport::fs::is_directory(picked, ec)) return;
+
+    slimport::SourceViewer custom;
+    custom.id = "firestorm";
+    custom.legacy_im_names = true;
+    custom.key_bindings_compatible = true;
+
+    slimport::SourceViewer probe = custom;
+    probe.dir = picked;
+    const bool has_accounts = !slimport::findAccounts(probe).empty();
+    const bool has_user_settings = slimport::fs::is_directory(picked / "user_settings", ec);
+
+    if (has_accounts || has_user_settings)
+    {
+        mCustomAccountDir.clear();
+        custom.dir = picked;
+        custom.label = "Custom Folder";
+    }
+    else
+    {
+        mCustomAccountDir = picked;
+        custom.dir = picked.parent_path();
+        custom.label = "Custom Folder";
+    }
+
+    S32 idx = -1;
+    for (size_t i = 0; i < mViewers.size(); ++i)
+    {
+        if (mViewers[i].label == custom.label && mViewers[i].dir == custom.dir)
+        {
+            idx = (S32)i;
+            break;
+        }
+    }
+    if (idx < 0)
+    {
+        idx = (S32)mViewers.size();
+        mViewers.push_back(custom);
+        mViewerCombo->add(custom.label + "  (" + utf8(picked) + ")", LLSD(idx));
+    }
+    mViewerCombo->setEnabled(true);
+    mViewerCombo->setValue(LLSD(idx));
+    onViewerChanged();
 }
 
 void SLFloaterViewerImport::refreshViewers()
@@ -259,16 +357,25 @@ void SLFloaterViewerImport::onViewerChanged()
     const slimport::SourceViewer* viewer = selectedViewer();
     if (viewer)
     {
-        mAccounts = slimport::findAccounts(*viewer);
-        // Pre-select the account we're logged in as, if the other viewer has it.
-        const std::string ours = currentAccountName();
-        S32 preselect = 0;
-        for (size_t i = 0; i < mAccounts.size(); ++i)
+        if (!mCustomAccountDir.empty() && viewer->label == "Custom Folder")
         {
-            mAccountCombo->add(mAccounts[i].name + llformat("  (%d transcripts)", (S32)mAccounts[i].transcript_count), LLSD((S32)i));
-            if (mAccounts[i].name == ours) preselect = (S32)i;
+            mAccounts.push_back(slimport::makeCustomAccount(mCustomAccountDir));
+            mAccountCombo->add(mAccounts[0].name + llformat("  (%d transcripts)", (S32)mAccounts[0].transcript_count), LLSD(0));
+            mAccountCombo->setValue(LLSD(0));
         }
-        if (!mAccounts.empty()) mAccountCombo->setValue(LLSD(preselect));
+        else
+        {
+            mAccounts = slimport::findAccounts(*viewer);
+            // Pre-select the account we're logged in as, if the other viewer has it.
+            const std::string ours = currentAccountName();
+            S32 preselect = 0;
+            for (size_t i = 0; i < mAccounts.size(); ++i)
+            {
+                mAccountCombo->add(mAccounts[i].name + llformat("  (%d transcripts)", (S32)mAccounts[i].transcript_count), LLSD((S32)i));
+                if (mAccounts[i].name == ours) preselect = (S32)i;
+            }
+            if (!mAccounts.empty()) mAccountCombo->setValue(LLSD(preselect));
+        }
     }
     mAccountCombo->setEnabled(!mAccounts.empty());
     onAccountChanged();

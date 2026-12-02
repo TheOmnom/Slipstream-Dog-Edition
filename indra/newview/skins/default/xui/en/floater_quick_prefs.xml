@@ -415,7 +415,7 @@
      tool_tip="Animation Overrider: on/off, set, next stand"
      top_pad="6"
      width="145">
-    <button.commit_callback function="Floater.ToggleOrBringToFront" parameter="sl_ao"/>
+    <button.commit_callback function="SLAO.ToggleControl"/>
   </button>
   <button
      follows="left|top"

@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<panel
+ border="true"
+ follows="all"
+ height="408"
+ label="Extras"
+ layout="topleft"
+ left="102"
+ name="extras"
+ top="1"
+ width="517">
+  <scroll_container
+   follows="all"
+   height="408"
+   layout="topleft"
+   left="0"
+   name="extras_scroll"
+   reserve_scroll_corner="false"
+   top="0"
+   width="517">
+    <panel
+     follows="left|top"
+     height="398"
+     layout="topleft"
+     left="0"
+     name="extras_scroll_panel"
+     top="0"
+     width="500">
+
+      <!-- Teleport / Location / Chat Log Importer -->
+      <text
+       follows="left|top"
+       font.style="BOLD"
+       height="16"
+       layout="topleft"
+       left="20"
+       name="import_section_label"
+       top="16"
+       width="460">
+        Import from Firestorm &amp; Other Viewers
+      </text>
+      <text
+       follows="left|top"
+       height="32"
+       layout="topleft"
+       left="20"
+       name="import_section_desc"
+       text_color="LtGray_50"
+       top_pad="4"
+       width="460"
+       word_wrap="true">
+        Safely merge teleport history, typed location history, and nearby/IM chat transcripts from Firestorm or another viewer folder without deleting or overwriting existing logs (automatic backup &amp; undo included).
+      </text>
+      <button
+       follows="left|top"
+       height="23"
+       label="Import Teleport, Location &amp; Chat Logs..."
+       layout="topleft"
+       left="20"
+       name="import_logs_btn"
+       tool_tip="Open the viewer importer focused on Teleport History, Typed Location History, and Chat Transcripts (with Browse... for custom folders)"
+       top_pad="8"
+       width="270">
+        <button.commit_callback
+         function="Pref.ImportLogsFromFirestorm" />
+      </button>
+      <button
+       follows="left|top"
+       height="23"
+       label="Full Viewer Import..."
+       layout="topleft"
+       left_pad="8"
+       name="import_all_viewer_btn"
+       tool_tip="Import settings, key bindings, presets, contact sets, teleport/location history, and chat transcripts from another viewer"
+       top_delta="0"
+       width="170">
+        <button.commit_callback
+         function="Floater.Show"
+         parameter="viewer_import" />
+      </button>
+
+      <!-- Firestorm AO Controller & Importer -->
+      <view_border
+       bevel_style="none"
+       follows="left|top"
+       height="0"
+       layout="topleft"
+       left="20"
+       name="extras_sep1"
+       top_pad="18"
+       width="460" />
+      <text
+       follows="left|top"
+       font.style="BOLD"
+       height="16"
+       layout="topleft"
+       left="20"
+       name="ao_section_label"
+       top_pad="14"
+       width="460">
+        Animation Overrider &amp; Firestorm AO Import
+      </text>
+      <check_box
+       control_name="SlipstreamFirestormAOController"
+       follows="left|top"
+       height="16"
+       label="Use improved Firestorm-style AO controller"
+       layout="topleft"
+       left="20"
+       name="use_fs_ao_controller"
+       tool_tip="Opens an expandable compact/full Firestorm-style AO Controller with instant animation search, local preview, and one-click Firestorm #AO options import instead of the default compact AO window"
+       top_pad="8"
+       width="440" />
+      <text
+       follows="left|top"
+       height="32"
+       layout="topleft"
+       left="20"
+       name="ao_section_desc"
+       text_color="LtGray_50"
+       top_pad="4"
+       width="460"
+       word_wrap="true">
+        Slipstream shares your #Firestorm/#AO inventory sets automatically without modifying folder names. Click below to import Firestorm's folder flags (:SO, :SS, :ML, :TY, :CY, :RD, :CT, :DEFAULT) non-destructively.
+      </text>
+      <button
+       follows="left|top"
+       height="23"
+       label="Import Firestorm AO Options"
+       layout="topleft"
+       left="20"
+       name="import_firestorm_ao_btn"
+       tool_tip="Import #Firestorm/#AO folder-encoded options and default set into Slipstream's per-account AO settings without renaming inventory folders"
+       top_pad="8"
+       width="220">
+        <button.commit_callback
+         function="Pref.ImportFirestormAO" />
+      </button>
+      <button
+       follows="left|top"
+       height="23"
+       label="Open AO Controller..."
+       layout="topleft"
+       left_pad="8"
+       name="open_ao_ctrl_btn"
+       tool_tip="Open your configured AO Controller (Firestorm-style if enabled above)"
+       top_delta="0"
+       width="150">
+        <button.commit_callback
+         function="SLAO.ToggleControl" />
+      </button>
+      <button
+       follows="left|top"
+       height="23"
+       label="AO Editor..."
+       layout="topleft"
+       left_pad="8"
+       name="open_ao_editor_btn"
+       tool_tip="Open the full Slipstream AO Editor"
+       top_delta="0"
+       width="80">
+        <button.commit_callback
+         function="Floater.Show"
+         parameter="sl_ao_editor" />
+      </button>
+    </panel>
+  </scroll_container>
+</panel>
