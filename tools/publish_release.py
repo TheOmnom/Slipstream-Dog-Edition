@@ -405,17 +405,14 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ---
 
-### Highlights in `{tag}`
+### What's Changed in `{tag}`
 
-- **Preferences -> Extras & Firestorm Migration Tools:** Added a dedicated **Extras** tab in Preferences featuring an upgraded Firestorm teleport/location & chat log importer, non-destructive `#Firestorm/#AO` ZHAO-II folder-flag importer, and an optional improved Firestorm-style compact/expandable AO controller.
-- **Half-Res ReSTIR & DLSS-RR Visual Fixes:** Fixed white dot/bokeh artifacts and faint diagonal banding in half-res ReSTIR soft shadows under both native denoising and DLSS Ray Reconstruction.
+- **Preferences -> Extras & Firestorm Migration Tools:** Added a dedicated **Extras** tab in Preferences featuring an upgraded Firestorm teleport/location (`typed_locations.txt`) & chat log importer with custom folder browse, non-destructive `#Firestorm/#AO` ZHAO-II folder-flag importer, and an optional improved Firestorm-style compact/expandable AO controller (`SlipstreamFirestormAOController`).
+- **Half-Res ReSTIR & DLSS-RR Visual Fixes:** Fixed static white dot artifacts (`PDN_MOT_EVIDENCE_EXACT` bypass on soft-disc/emitter lights), moving-camera bokeh dots under DLSS Ray Reconstruction (half-res à-trous pass), and periodic diagonal shadow banding (`pdnProjSample` PCG hash).
 - **Max DLSS Toggle Full Revert:** Turning off **Max DLSS** now cleanly reverts `RenderVKRTShadowMaskScale` and `RenderVKDlssFullResSignalsMode` alongside all other Max DLSS overrides.
-- **No-Copy Transfer-Only Object Drop Sync Fix:** Fixed large no-copy inventory-to-object transfers leaving "ghost" items in local inventory by deferring folder invalidation until after verified drop completion.
-- **Bluetooth stereo stays crisp:** `llwebrtc.dll` patched (`AudioCategory_Communications` -> `Media`) so headsets don't get forced into 16 kHz mono HFP mode.
-- **True `SendSelectionBeam` privacy:** Turning off *Let others see my selection beam* now suppresses `SPIRAL`, `EDIT`, and `POINTAT` target packets too.
-- **Split audio & media auto-play:** Keep parcel music auto-playing while making MOAP prim boards wait until you click them.
-- **Inventory power tools:** Right-click **Organize...** (`MKDIR`/`MOVE`/`TRASH` scripts + category cleanup), **Export Folder to Disk...** (My Inventory + Library, J2K -> PNG), and bundled offline [Inventory Sorter](https://github.com/{GITHUB_REPO}/tree/main/tools/inventory-sorter).
-- **Live IM Translator + Lang Match**, **Unread Friend IM pulsing amber glow**, **Mesh LOD Companion Auto-Fill**, **One-Click Max DLSS + Revert**, and **`[N-O]` Fishing Spy (`Auto-Fish`)**.
+- **No-Copy Transfer-Only Object Drop Sync Fix:** Fixed large no-copy inventory-to-object transfers leaving ghost items in local inventory by maintaining descendent accounting during batched sends, pruning any confirmed arrived ghosts, and deferring folder re-fetch to unverified/failed drops (`sltaskinventorydrop.cpp`).
+
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.2...{tag}
 """
 
 
