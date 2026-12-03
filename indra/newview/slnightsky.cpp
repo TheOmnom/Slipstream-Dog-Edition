@@ -291,7 +291,7 @@ void makeMilkyWay()
 }
 
 // The share of a moonless night's contrast left by twilight and moonlight (1 = dark night).
-F32 darkSkyContrast(const LLVector3& sun, const LLVector3& moon, F32 moon_brightness)
+F32 darkSkyContrast(const LLVector3& sun, const LLVector3& moon, F32 moon_brightness, bool enhanced)
 {
     // Twilight sky over the dark night sky (~6e-4 lux), as log10(1 + ratio) by sun elevation:
     // astronomical twilight ends at -18 deg; 0.008 lux at -12, 3.4 at -6, ~400 at sunset, and
@@ -313,7 +313,8 @@ F32 darkSkyContrast(const LLVector3& sun, const LLVector3& moon, F32 moon_bright
     const F32 phase = powf(10.f, -0.4f * (0.026f * a + 4e-9f * a * a * a * a));
     const F32 t = llclamp((moon.mV[VZ] + 0.02f) / 0.27f, 0.f, 1.f);   // up from just below the horizon
     const F32 up = t * t * (3.f - 2.f * t);
-    const F32 moonlit = 40.f * phase * llclamp(2.f * moon_brightness, 0.f, 2.f) * up;
+    const F32 moon_wash_scale = enhanced ? 6.f : 40.f;
+    const F32 moonlit = moon_wash_scale * phase * llclamp(2.f * moon_brightness, 0.f, 2.f) * up;
     return 1.f / (1.f + twilight + moonlit);
 }
 
@@ -413,8 +414,17 @@ void SLNightSky::fillFrame(float ns[3][4], float space[kSpaceSlots][4])
     LLSettingsSky::ptr_t sky = LLEnvironment::instance().getCurrentSky();
     if (!sky) return;
 
+    static LLCachedControl<bool> s_enhanced(gSavedSettings, "SlipstreamEnhancedStars", true);
+    static LLCachedControl<F32>  s_density(gSavedSettings, "SlipstreamStarDensity", 1.f);
+    const bool enhanced = (bool)s_enhanced;
+    const F32 density = llclamp((F32)s_density, 0.f, 3.f);
+
     F32 artist = llclamp(sky->getStarBrightness() / 250.f, 0.f, 2.f);
-    F32 contrast = darkSkyContrast(sky->getSunDirection(), sky->getMoonDirection(), sky->getMoonBrightness());
+    F32 contrast = darkSkyContrast(sky->getSunDirection(), sky->getMoonDirection(), sky->getMoonBrightness(), enhanced);
+    if (enhanced && contrast > 0.02f && sky->getStarBrightness() > 0.f)
+    {
+        artist = llmax(artist, 1.f);
+    }
     // SPACE AT ALTITUDE (slspacealt.h): above the air the stars, Milky Way and glow show by day
     // (a day sky's star_brightness is often 0: at least the default 1 up there).
     if (const F32 space_amt = slSpaceAmount(); space_amt > 0.f)
@@ -425,8 +435,14 @@ void SLNightSky::fillFrame(float ns[3][4], float space[kSpaceSlots][4])
     // night_sky[1].w > 0 selects the catalogue (0: LL's random stars, the fallback without the
     // data); 1e-12 keeps it selected with nothing to draw (washed out by day, or turned down to
     // none: below 1e-3 even Sirius peaks under 0.02, unseen in any sky bright enough for that).
-    F32 stars = kStarBrightness * artist * sqrtf(contrast);
-    if (stars < 1e-3f) stars = 1e-12f;
+    F32 stars = 1e-12f;
+    if (density > 0.001f)
+    {
+        const F32 enh_bright = enhanced ? 2.4f : 1.f;
+        const F32 density_bright = density > 1.f ? powf(density, 1.35f) : 1.f;
+        stars = kStarBrightness * enh_bright * density_bright * artist * sqrtf(contrast);
+        if (stars < 1e-3f) stars = 1e-12f;
+    }
     ns[1][3] = textureId(0).notNull() ? stars : 0.f;
     ns[0][0] = kStarLatitude * DEG_TO_RAD;
     ns[0][1] = kSunLongitude * DEG_TO_RAD;
@@ -438,12 +454,13 @@ void SLNightSky::fillFrame(float ns[3][4], float space[kSpaceSlots][4])
     const F32 glow = contrast < 1e-3f ? 0.f : kAirglow * artist * contrast;
     ns[1][1] = glow * kAirglowScale;
     ns[1][0] = glow * kZodiacal;
-    ns[1][2] = textureId(1).notNull() ? glow * 3.f * kMilkyWay : 0.f;
+    ns[1][2] = textureId(1).notNull() ? glow * 3.f * kMilkyWay * (enhanced ? 1.35f : 1.f) : 0.f;
 
     // The space objects and options (clean_night_sky.glsl NS_SPACE layout).
-    space[16][0] = kStarLimitMag >= 7.99f ? 99.f : llclamp(kStarLimitMag, 1.f, 8.f);   // (8: the whole catalogue)
-    space[16][1] = kStarSize;
-    space[16][2] = kStarSaturation;
+    const F32 limit_mag = density < 1.f ? (2.5f + 5.5f * density) : kStarLimitMag;
+    space[16][0] = limit_mag >= 7.99f ? 99.f : llclamp(limit_mag, 1.f, 8.f);   // (8: the whole catalogue)
+    space[16][1] = enhanced ? 1.45f : kStarSize;
+    space[16][2] = enhanced ? 1.25f : kStarSaturation;
     space[16][3] = glow * kDeepSky;   // (Andromeda, Orion nebula, ...)
     space[17][0] = 0.f;               // the Milky Way's turn along its band (rad)
     space[17][1] = 0.f;               // ... and tilt (rad)

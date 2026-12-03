@@ -20,7 +20,7 @@
    width="517">
     <panel
      follows="left|top"
-     height="398"
+     height="540"
      layout="topleft"
      left="0"
      name="extras_scroll_panel"
@@ -163,6 +163,81 @@
          function="Floater.Show"
          parameter="sl_ao_editor" />
       </button>
+
+      <!-- Night Sky & Stars -->
+      <view_border
+       bevel_style="none"
+       follows="left|top"
+       height="0"
+       layout="topleft"
+       left="20"
+       name="extras_sep2"
+       top_pad="18"
+       width="460" />
+      <text
+       follows="left|top"
+       font.style="BOLD"
+       height="16"
+       layout="topleft"
+       left="20"
+       name="stars_section_label"
+       top_pad="14"
+       width="460">
+        Night Sky &amp; Stars
+      </text>
+      <check_box
+       control_name="SlipstreamEnhancedStars"
+       follows="left|top"
+       height="16"
+       label="Enhanced stars (brighter and clearer with upscaling)"
+       layout="topleft"
+       left="20"
+       name="enhanced_stars_cb"
+       tool_tip="Widens sub-pixel stars slightly and reduces moonlight washout so faint stars stay visible even with FSR or DLSS upscaling enabled"
+       top_pad="8"
+       width="440" />
+      <check_box
+       control_name="RenderVKPhysicalNight"
+       follows="left|top"
+       height="16"
+       label="Physical night sky (real star catalogue and Milky Way)"
+       layout="topleft"
+       left="20"
+       name="physical_night_cb"
+       tool_tip="Uses the real astronomical star catalogue and Milky Way panorama on Second Life skies. Uncheck for classic Second Life stars."
+       top_pad="6"
+       width="440" />
+      <slider
+       can_edit_text="true"
+       control_name="SlipstreamStarDensity"
+       decimal_digits="2"
+       follows="left|top"
+       height="16"
+       increment="0.05"
+       initial_value="1.0"
+       label="Star density"
+       label_width="110"
+       layout="topleft"
+       left="20"
+       max_val="3.0"
+       min_val="0.0"
+       name="star_density_slider"
+       show_text="true"
+       tool_tip="Live multiplier for star density and faint-star visibility (0.00 = off, 1.00 = default, up to 3.00). Works in both Physical Night and classic SL skies."
+       top_pad="8"
+       width="440" />
+      <text
+       follows="left|top"
+       height="32"
+       layout="topleft"
+       left="20"
+       name="stars_section_desc"
+       text_color="LtGray_50"
+       top_pad="6"
+       width="460"
+       word_wrap="true">
+        Changes take effect immediately without restarting. Turning on Enhanced stars or raising Star density helps recover faint stars filtered out by FSR or DLSS upscaling.
+      </text>
     </panel>
   </scroll_container>
 </panel>

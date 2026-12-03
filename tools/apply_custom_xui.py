@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DOG_GITHUB_REPO = "TheOmnom/Slipstream-Dog-Edition"
 DOG_FEED_URL = f"https://raw.githubusercontent.com/{DOG_GITHUB_REPO}/main/docs/update-feed.json"
 DOG_RELEASES_URL = f"https://github.com/{DOG_GITHUB_REPO}/releases"
-DEFAULT_DOG_TAG = "v1.7.0.34-dog.3"
+DEFAULT_DOG_TAG = "v1.7.0.34-dog.4"
 
 
 def compute_feed_build(viewer_version: str, dog_tag: str) -> str:
@@ -73,6 +73,10 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         r"skins\default\xui\en\menu_inventory.xml",
         r"skins\default\xui\en\floater_im_session.xml",
         r"skins\default\xui\en\panel_preferences_sound_general.xml",
+        r"skins\default\xui\en\floater_preferences.xml",
+        r"skins\default\xui\en\panel_preferences_extras.xml",
+        r"skins\default\xui\en\floater_fs_ao.xml",
+        r"skins\default\xui\en\floater_sl_viewer_import.xml",
     ]
 
     if backup_dir is not None:
@@ -114,6 +118,19 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         inst_128.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repo_128, inst_128)
         print("[1d] Installed Dog Edition slipstream_128.png")
+
+    for xui_name in (
+        "floater_preferences.xml",
+        "panel_preferences_extras.xml",
+        "floater_fs_ao.xml",
+        "floater_sl_viewer_import.xml",
+    ):
+        src_xui = REPO_ROOT / "indra" / "newview" / "skins" / "default" / "xui" / "en" / xui_name
+        dst_xui = install_dir / "skins" / "default" / "xui" / "en" / xui_name
+        if src_xui.exists() and (not dst_xui.exists() or dst_xui.read_bytes() != src_xui.read_bytes()):
+            dst_xui.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_xui, dst_xui)
+            print(f"[1f] Synced {xui_name}")
 
     viewer_version = "1.7.0.34"
     bd_path = install_dir / "build_data.json"
@@ -518,6 +535,9 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         ("SlipstreamMaxDLSS", "One-click Max DLSS + Ray Tracing quality preset toggle (reverts previous values when unchecked).", "Boolean", "integer", "0"),
         ("SlipstreamAutoPlayMusic", "Automatically play parcel music streams even when parcel media auto-play is disabled.", "Boolean", "integer", "1"),
         ("SlipstreamAutoPlayPrimMedia", "Automatically play Media on a Prim (MOAP) objects; when disabled, click each prim face to activate it.", "Boolean", "integer", "0"),
+        ("SlipstreamFirestormAOController", "Use the compact/expandable Firestorm-style Animation Overrider controller window instead of the default AO control bar.", "Boolean", "integer", "0"),
+        ("SlipstreamEnhancedStars", "Boost night-sky star size and contrast so stars stay clearly visible through moonlight and FSR/DLSS upscaling.", "Boolean", "integer", "1"),
+        ("SlipstreamStarDensity", "Live multiplier (0.0 to 3.0) for night-sky star density and faint-star visibility in both Physical Night and classic Second Life skies.", "F32", "real", "1.0"),
     ]
     to_add = []
     for key, comment, typ, vtag, val in custom_defs:

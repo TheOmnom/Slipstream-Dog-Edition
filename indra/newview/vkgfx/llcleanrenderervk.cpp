@@ -37016,7 +37016,9 @@ void LLCleanRendererVK::fillSkyFx(VKSSRInfo& si, uint32_t height)
     si.sky_fx2[0] = 1.f;
 #if defined(LL_HAS_CLEAN_PIPELINE)
     static LLCachedControl<S32> star_count(gSavedSettings, "RenderStarCount", 155000);
-    si.sky_fx2[0] = llclamp((F32)(S32)star_count / 155000.f, 0.f, 700000.f / 155000.f);
+    static LLCachedControl<F32> star_density(gSavedSettings, "SlipstreamStarDensity", 1.f);
+    const F32 density_mul = llclamp((F32)star_density, 0.f, 3.f);
+    si.sky_fx2[0] = llclamp(((F32)(S32)star_count / 155000.f) * density_mul, 0.f, 700000.f / 155000.f);
 
     LLSettingsSky::ptr_t psky = LLEnvironment::instance().getCurrentSky();
     if (!psky) return;

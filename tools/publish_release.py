@@ -136,7 +136,7 @@ Included in this package:
       * Inventory Organizer (Organize... + Scripted Input), Folder Disk Exporter
       * Live IM Translator + Per-IM Lang Match + Unread Friend IM Glow
       * Mesh Uploader companion LOD auto-fill & One-Click Max DLSS toggle (+ full-res RT shadows revert)
-      * Preferences -> Extras: Firestorm teleport/chat log importer & optional improved Firestorm AO controller
+      * Preferences -> Extras: Firestorm log/AO importer, optional Firestorm AO controller, Enhanced Stars & Star Density slider
       * Fixed half-res ReSTIR/DLSS-RR shadow dots/diagonal banding & no-copy inventory transfer desync
       * [N-O] Fishing Spy (Auto-Fish) & Offline Inventory Sorter (tools\\inventory-sorter\\)
 
@@ -407,12 +407,12 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### What's Changed in `{tag}`
 
-- **Preferences -> Extras & Firestorm Migration Tools:** Added a dedicated **Extras** tab in Preferences featuring an upgraded Firestorm teleport/location (`typed_locations.txt`) & chat log importer with custom folder browse, non-destructive `#Firestorm/#AO` ZHAO-II folder-flag importer, and an optional improved Firestorm-style compact/expandable AO controller (`SlipstreamFirestormAOController`).
-- **Half-Res ReSTIR & DLSS-RR Visual Fixes:** Fixed static white dot artifacts (`PDN_MOT_EVIDENCE_EXACT` bypass on soft-disc/emitter lights), moving-camera bokeh dots under DLSS Ray Reconstruction (half-res à-trous pass), and periodic diagonal shadow banding (`pdnProjSample` PCG hash).
-- **Max DLSS Toggle Full Revert:** Turning off **Max DLSS** now cleanly reverts `RenderVKRTShadowMaskScale` and `RenderVKDlssFullResSignalsMode` alongside all other Max DLSS overrides.
-- **No-Copy Transfer-Only Object Drop Sync Fix:** Fixed large no-copy inventory-to-object transfers leaving ghost items in local inventory by maintaining descendent accounting during batched sends, pruning any confirmed arrived ghosts, and deferring folder re-fetch to unverified/failed drops (`sltaskinventorydrop.cpp`).
+- **New Night Sky & Stars controls in Preferences -> Extras:**
+  - **Enhanced stars** toggle *(on by default)* — makes night sky stars brighter and easier to see so FSR/DLSS upscaling or strong moonlight doesn't wash most of them out on a fresh install.
+  - **Star density** slider (`0.00` to `3.00`, live) — lets you dial up how many stars show up, working live in both Physical Night and classic Second Life skies without restarting.
+  - **Physical night sky** toggle right below so you can easily switch between the real star catalogue + Milky Way and classic SL stars without hunting through Debug Settings.
 
-**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.2...{tag}
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.3...{tag}
 """
 
 
@@ -489,7 +489,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.3", help="Release tag name (e.g. v1.7.0.34-dog.3)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.4", help="Release tag name (e.g. v1.7.0.34-dog.4)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)

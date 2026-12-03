@@ -11,72 +11,72 @@ namespace slip_rvas
 inline constexpr const char* SLIP_DOG_TARGET_VERSION = "1.7.0.34";
 
 // Globals / singletons
-inline constexpr uintptr_t RVA_SAVED_SETTINGS                = 0x86C2A80;
-inline constexpr uintptr_t RVA_AGENT_PTR                     = 0x83CE1D0;
-inline constexpr uintptr_t RVA_AGENT_ID                      = 0x83D366C;
-inline constexpr uintptr_t RVA_SESSION_ID                    = 0x83D367C;
-inline constexpr uintptr_t RVA_AVATAR_TRACKER                = 0x83F7420;
-inline constexpr uintptr_t RVA_ASSET_STORAGE_PTR             = 0x87F3F10;
-inline constexpr uintptr_t RVA_FLOATER_MODEL_PREVIEW_INST    = 0x8636BD0;
-inline constexpr uintptr_t RVA_MUSIC_AUTOPLAY_CTRL_PTR       = 0x86DD080;
-inline constexpr uintptr_t RVA_FS_READ_MODE                  = 0x48636B0;
-inline constexpr uintptr_t RVA_ASSET_CB_VTABLE               = 0x47CF7A8;
+inline constexpr uintptr_t RVA_SAVED_SETTINGS                = 0x86C4AA0;
+inline constexpr uintptr_t RVA_AGENT_PTR                     = 0x83D01F0;
+inline constexpr uintptr_t RVA_AGENT_ID                      = 0x83D568C;
+inline constexpr uintptr_t RVA_SESSION_ID                    = 0x83D569C;
+inline constexpr uintptr_t RVA_AVATAR_TRACKER                = 0x83F9440;
+inline constexpr uintptr_t RVA_ASSET_STORAGE_PTR             = 0x87F5F20;
+inline constexpr uintptr_t RVA_FLOATER_MODEL_PREVIEW_INST    = 0x8638BF0;
+inline constexpr uintptr_t RVA_MUSIC_AUTOPLAY_CTRL_PTR       = 0x86DF0A0;
+inline constexpr uintptr_t RVA_FS_READ_MODE                  = 0x48646E0;
+inline constexpr uintptr_t RVA_ASSET_CB_VTABLE               = 0x47D07D8;
 
 // Core LLControlGroup / LLControlVariable / allocator helpers
-inline constexpr uintptr_t RVA_CTRL_GET_BOOL                 = 0x3A4D8A0;
-inline constexpr uintptr_t RVA_CTRL_GET_U32                  = 0x3A4DCE0;
-inline constexpr uintptr_t RVA_CTRL_GET_F32                  = 0x3A4E0D0;
-inline constexpr uintptr_t RVA_CTRL_SET_BOOL                 = 0x3A500E0;
-inline constexpr uintptr_t RVA_CTRL_SET_F32                  = 0x3A504F0;
-inline constexpr uintptr_t RVA_CTRL_SET_U32                  = 0x3A508A0;
-inline constexpr uintptr_t RVA_CTRL_VAR_SET_VALUE            = 0x3A4A5E0; // detour (15 bytes)
-inline constexpr uintptr_t RVA_LLSD_AS_STRING                = 0x3B19150;
-inline constexpr uintptr_t RVA_VIEWER_NEW                    = 0x4581C40;
-inline constexpr uintptr_t RVA_VIEWER_DELETE_SIZED           = 0x4581C98;
+inline constexpr uintptr_t RVA_CTRL_GET_BOOL                 = 0x3A4E460;
+inline constexpr uintptr_t RVA_CTRL_GET_U32                  = 0x3A4E8A0;
+inline constexpr uintptr_t RVA_CTRL_GET_F32                  = 0x3A4EC90;
+inline constexpr uintptr_t RVA_CTRL_SET_BOOL                 = 0x3A50CA0;
+inline constexpr uintptr_t RVA_CTRL_SET_F32                  = 0x3A510B0;
+inline constexpr uintptr_t RVA_CTRL_SET_U32                  = 0x3A51460;
+inline constexpr uintptr_t RVA_CTRL_VAR_SET_VALUE            = 0x3A4B1A0; // detour (15 bytes)
+inline constexpr uintptr_t RVA_LLSD_AS_STRING                = 0x3B19D10;
+inline constexpr uintptr_t RVA_VIEWER_NEW                    = 0x4582800;
+inline constexpr uintptr_t RVA_VIEWER_DELETE_SIZED           = 0x4582858;
 
 // Chat translator
-inline constexpr uintptr_t RVA_CHAT_HISTORY_APPEND           = 0x0D27470; // detour (12 bytes)
-inline constexpr uintptr_t RVA_ON_IM_MENU_ACTION             = 0x11D86E0; // detour (13 bytes)
-inline constexpr uintptr_t RVA_PROCESS_STYLE_UPDATE          = 0x11E1AF0;
-inline constexpr uintptr_t RVA_IM_SESSION_SEND_MSG           = 0x11E8310; // detour (13 bytes)
-inline constexpr uintptr_t RVA_NEARBY_CHAT_SEND              = 0x1A721D0; // detour (15 bytes)
+inline constexpr uintptr_t RVA_CHAT_HISTORY_APPEND           = 0x0D27CA0; // detour (12 bytes)
+inline constexpr uintptr_t RVA_ON_IM_MENU_ACTION             = 0x11D8F10; // detour (13 bytes)
+inline constexpr uintptr_t RVA_PROCESS_STYLE_UPDATE          = 0x11E2320;
+inline constexpr uintptr_t RVA_IM_SESSION_SEND_MSG           = 0x11E8B40; // detour (13 bytes)
+inline constexpr uintptr_t RVA_NEARBY_CHAT_SEND              = 0x1A72A00; // detour (15 bytes)
 
 // Unread friend IM pulsing glow
-inline constexpr uintptr_t RVA_IM_MODEL_GET_INSTANCE         = 0x0065A80;
-inline constexpr uintptr_t RVA_FIND_IM_SESSION               = 0x1604EA0;
-inline constexpr uintptr_t RVA_SEND_NO_UNREAD_MESSAGES       = 0x161AFC0;
-inline constexpr uintptr_t RVA_GET_BUDDY_INFO                = 0x0D15C50;
-inline constexpr uintptr_t RVA_IM_CONTAINER_FIND_INST        = 0x11FC840;
-inline constexpr uintptr_t RVA_FIND_CONVERSATION             = 0x11D9410;
-inline constexpr uintptr_t RVA_IS_CONV_VISIBLE               = 0x11FC720;
-inline constexpr uintptr_t RVA_CONV_SESSION_DRAW             = 0x0DEE910; // detour (13 bytes)
-inline constexpr uintptr_t RVA_LLBUTTON_DRAW                 = 0x36B9F40; // detour (19 bytes)
-inline constexpr uintptr_t RVA_FLOATER_IS_VISIBLE            = 0x37E8770;
-inline constexpr uintptr_t RVA_FLOATER_ON_RETAINED_DIRTY     = 0x37E41F0;
-inline constexpr uintptr_t RVA_GL_RECT_2D_COLOR              = 0x3691EB0;
+inline constexpr uintptr_t RVA_IM_MODEL_GET_INSTANCE         = 0x00677C0;
+inline constexpr uintptr_t RVA_FIND_IM_SESSION               = 0x16056D0;
+inline constexpr uintptr_t RVA_SEND_NO_UNREAD_MESSAGES       = 0x161B7F0;
+inline constexpr uintptr_t RVA_GET_BUDDY_INFO                = 0x0D16480;
+inline constexpr uintptr_t RVA_IM_CONTAINER_FIND_INST        = 0x11FD070;
+inline constexpr uintptr_t RVA_FIND_CONVERSATION             = 0x11D9C40;
+inline constexpr uintptr_t RVA_IS_CONV_VISIBLE               = 0x11FCF50;
+inline constexpr uintptr_t RVA_CONV_SESSION_DRAW             = 0x0DEF140; // detour (13 bytes)
+inline constexpr uintptr_t RVA_LLBUTTON_DRAW                 = 0x36BAB00; // detour (19 bytes)
+inline constexpr uintptr_t RVA_FLOATER_IS_VISIBLE            = 0x37E9330;
+inline constexpr uintptr_t RVA_FLOATER_ON_RETAINED_DIRTY     = 0x37E4DB0;
+inline constexpr uintptr_t RVA_GL_RECT_2D_COLOR              = 0x3692A70;
 
 // Folder exporter
-inline constexpr uintptr_t RVA_AGENT_GET_REGION              = 0x0AD3CF0;
-inline constexpr uintptr_t RVA_CHECK_PERMISSIONS_SET         = 0x21DA010;
-inline constexpr uintptr_t RVA_GET_INV_ITEM_ASSET            = 0x35527F0;
-inline constexpr uintptr_t RVA_FS_CTOR                       = 0x39B8610;
-inline constexpr uintptr_t RVA_FS_DTOR                       = 0x39B9280;
-inline constexpr uintptr_t RVA_FS_READ                       = 0x39B9D80;
-inline constexpr uintptr_t RVA_FS_GET_SIZE                   = 0x39BA070;
+inline constexpr uintptr_t RVA_AGENT_GET_REGION              = 0x0AD4520;
+inline constexpr uintptr_t RVA_CHECK_PERMISSIONS_SET         = 0x21DA840;
+inline constexpr uintptr_t RVA_GET_INV_ITEM_ASSET            = 0x35533B0;
+inline constexpr uintptr_t RVA_FS_CTOR                       = 0x39B91D0;
+inline constexpr uintptr_t RVA_FS_DTOR                       = 0x39B9E40;
+inline constexpr uintptr_t RVA_FS_READ                       = 0x39BA940;
+inline constexpr uintptr_t RVA_FS_GET_SIZE                   = 0x39BAC30;
 
 // Inventory organizer
-inline constexpr uintptr_t RVA_INV_CREATE_NEW_CATEGORY       = 0x172CD00;
+inline constexpr uintptr_t RVA_INV_CREATE_NEW_CATEGORY       = 0x172D530;
 
 // Mesh uploader LOD auto-fill
-inline constexpr uintptr_t RVA_SET_CTRL_LOAD_FROM_FILE       = 0x12B64D0;
-inline constexpr uintptr_t RVA_MODEL_PREVIEW_LOAD            = 0x1A09300; // detour (19 bytes)
-inline constexpr uintptr_t RVA_MODEL_PREVIEW_LOOKUP_LOD      = 0x1A1CED0; // detour (19 bytes)
+inline constexpr uintptr_t RVA_SET_CTRL_LOAD_FROM_FILE       = 0x12B6D00;
+inline constexpr uintptr_t RVA_MODEL_PREVIEW_LOAD            = 0x1A09B30; // detour (19 bytes)
+inline constexpr uintptr_t RVA_MODEL_PREVIEW_LOOKUP_LOD      = 0x1A1D700; // detour (19 bytes)
 
 // Media autoplay split
-inline constexpr uintptr_t RVA_MEDIA_IS_AUTO_PLAYABLE        = 0x22101A0; // detour (19 bytes)
-inline constexpr uintptr_t RVA_PARCEL_OPTIONALLY_START_MUSIC = 0x236C790; // detour (19 bytes)
+inline constexpr uintptr_t RVA_MEDIA_IS_AUTO_PLAYABLE        = 0x22109D0; // detour (19 bytes)
+inline constexpr uintptr_t RVA_PARCEL_OPTIONALLY_START_MUSIC = 0x236CFC0; // detour (19 bytes)
 
 // Selection beam privacy fix
-inline constexpr uintptr_t RVA_HUD_SEND_EFFECTS              = 0x15CBEE0; // detour (19 bytes)
+inline constexpr uintptr_t RVA_HUD_SEND_EFFECTS              = 0x15CC710; // detour (19 bytes)
 
 } // namespace slip_rvas
