@@ -12292,15 +12292,80 @@ void LLAppViewer::loadKeyBindings()
 // As per GHI #4498, remove old, stale CEF cache folders from previous sessions
 void LLAppViewer::purgeCefStaleCaches()
 {
+    namespace fs = std::filesystem;
+
     // TODO: we really shouldn't use a hard coded name for the cache folder here...
     const std::string browser_parent_cache = gDirUtilp->getExpandedFilename(LL_PATH_CACHE, "cef_cache");
-    if (LLFile::isdir(browser_parent_cache))
+    const fs::path cache_path = fsyspath(browser_parent_cache);
+    const fs::path parent_dir = cache_path.parent_path();
+
+    std::vector<fs::path> stale_dirs;
+    std::error_code ec;
+    if (!parent_dir.empty() && fs::is_directory(parent_dir, ec))
     {
-        // This is a sledgehammer approach - nukes the cef_cache dir entirely
-        // which is then recreated the first time a CEF instance creates an
-        // individual cache folder. If we ever decide to retain some folders
-        // e.g. Search UI cache - then we will need a more granular approach.
-        gDirUtilp->deleteDirAndContents(browser_parent_cache);
+        for (fs::directory_iterator it(parent_dir, ec), end; !ec && it != end; it.increment(ec))
+        {
+            std::error_code type_ec;
+            if (!it->is_directory(type_ec))
+            {
+                continue;
+            }
+            const auto name_u8 = it->path().filename().u8string();
+            const std::string name(name_u8.begin(), name_u8.end());
+            if (name.rfind("cef_cache_stale_", 0) == 0)
+            {
+                stale_dirs.push_back(it->path());
+            }
+        }
+    }
+
+    if (fs::is_directory(cache_path, ec))
+    {
+        // Rename atomically so startup does not block synchronously deleting thousands of CEF files.
+        const auto epoch_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        fs::path stale_path = parent_dir / ("cef_cache_stale_" + std::to_string(epoch_ms));
+        for (int suffix = 0; fs::exists(stale_path, ec) && suffix < 100; ++suffix)
+        {
+            stale_path = parent_dir / ("cef_cache_stale_" + std::to_string(epoch_ms) + "_" + std::to_string(suffix));
+        }
+
+        std::error_code rename_ec;
+        fs::rename(cache_path, stale_path, rename_ec);
+        if (!rename_ec)
+        {
+            LL_INFOS("AppInit") << "Renamed stale CEF cache for background cleanup" << LL_ENDL;
+            stale_dirs.push_back(std::move(stale_path));
+        }
+        else
+        {
+            // This is a sledgehammer approach - nukes the cef_cache dir entirely
+            // which is then recreated the first time a CEF instance creates an
+            // individual cache folder. If we ever decide to retain some folders
+            // e.g. Search UI cache - then we will need a more granular approach.
+            LL_WARNS("AppInit") << "Failed to rename stale CEF cache (" << rename_ec.message()
+                                << "), falling back to synchronous cleanup" << LL_ENDL;
+            gDirUtilp->deleteDirAndContents(browser_parent_cache);
+        }
+    }
+
+    if (!stale_dirs.empty())
+    {
+        std::thread([dirs = std::move(stale_dirs)]()
+        {
+            for (const fs::path& dir : dirs)
+            {
+                std::error_code rm_ec;
+                fs::remove_all(dir, rm_ec);
+                if (rm_ec)
+                {
+                    const auto u8 = dir.u8string();
+                    LL_WARNS("AppInit") << "Background CEF cache cleanup failed for "
+                                        << std::string(u8.begin(), u8.end())
+                                        << ": " << rm_ec.message() << LL_ENDL;
+                }
+            }
+        }).detach();
     }
 }
 

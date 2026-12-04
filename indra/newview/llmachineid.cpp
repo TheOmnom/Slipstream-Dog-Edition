@@ -30,6 +30,8 @@
 #if LL_WINDOWS
 #define _WIN32_DCOM
 #include <iostream>
+#include <future>
+#include <mutex>
 #include <comdef.h>
 #include <Wbemidl.h>
 #elif LL_DARWIN
@@ -42,23 +44,37 @@ bool static has_static_unique_id = false;
 bool static has_static_legacy_id = false;
 
 #if LL_WINDOWS
+static std::mutex sMachineIdMutex;
+static std::shared_future<void> sMachineIdFuture;
+
+static void waitForMachineID()
+{
+    std::shared_future<void> pending;
+    {
+        std::lock_guard<std::mutex> lock(sMachineIdMutex);
+        pending = sMachineIdFuture;
+    }
+    if (pending.valid())
+    {
+        pending.wait();
+    }
+}
 
 class LLWMIMethods
 {
 public:
     LLWMIMethods()
-    :   pLoc(NULL),
-        pSvc(NULL)
+    :   mHR(E_FAIL),
+        pLoc(NULL),
+        pSvc(NULL),
+        mComInitialized(false)
     {
         initCOMObjects();
     }
 
     ~LLWMIMethods()
     {
-        if (isInitialized())
-        {
-            cleanCOMObjects();
-        }
+        cleanCOMObjects();
     }
 
     bool isInitialized() { return SUCCEEDED(mHR); }
@@ -76,6 +92,7 @@ private:
     HRESULT mHR;
     IWbemLocator *pLoc;
     IWbemServices *pSvc;
+    bool mComInitialized;
 };
 
 
@@ -85,11 +102,16 @@ void LLWMIMethods::initCOMObjects()
     // Step 1: --------------------------------------------------
     // Initialize COM. ------------------------------------------
 
-    mHR = CoInitializeEx(0, COINIT_APARTMENTTHREADED);
-    if (FAILED(mHR))
+    HRESULT com_hr = CoInitializeEx(0, COINIT_MULTITHREADED);
+    if (SUCCEEDED(com_hr))
     {
-        // if result S_FALSE, it's already initialized
-        LL_DEBUGS("AppInit") << "Failed to initialize COM library. Error code = 0x" << std::hex << mHR << LL_ENDL;
+        mComInitialized = true;
+    }
+    else if (com_hr != RPC_E_CHANGED_MODE)
+    {
+        LL_DEBUGS("AppInit") << "Failed to initialize COM library. Error code = 0x" << std::hex << com_hr << std::dec << LL_ENDL;
+        mHR = com_hr;
+        return;
     }
 
     // Step 2: --------------------------------------------------
@@ -111,10 +133,10 @@ void LLWMIMethods::initCOMObjects()
         NULL                         // Reserved
     );
 
-    if (FAILED(mHR))
+    if (FAILED(mHR) && mHR != RPC_E_TOO_LATE)
     {
-        LL_WARNS("AppInit") << "Failed to initialize security. Error code = 0x" << std::hex << mHR << LL_ENDL;
-        CoUninitialize();
+        LL_WARNS("AppInit") << "Failed to initialize security. Error code = 0x" << std::hex << mHR << std::dec << LL_ENDL;
+        cleanCOMObjects();
         return;               // Program has failed.
     }
 
@@ -129,8 +151,8 @@ void LLWMIMethods::initCOMObjects()
 
     if (FAILED(mHR))
     {
-        LL_WARNS("AppInit") << "Failed to create IWbemLocator object." << " Err code = 0x" << std::hex << mHR << LL_ENDL;
-        CoUninitialize();
+        LL_WARNS("AppInit") << "Failed to create IWbemLocator object." << " Err code = 0x" << std::hex << mHR << std::dec << LL_ENDL;
+        cleanCOMObjects();
         return;               // Program has failed.
     }
 
@@ -153,9 +175,8 @@ void LLWMIMethods::initCOMObjects()
 
     if (FAILED(mHR))
     {
-        LL_WARNS("AppInit") << "Could not connect. Error code = 0x" << std::hex << mHR << LL_ENDL;
-        pLoc->Release();
-        CoUninitialize();
+        LL_WARNS("AppInit") << "Could not connect. Error code = 0x" << std::hex << mHR << std::dec << LL_ENDL;
+        cleanCOMObjects();
         return;               // Program has failed.
     }
 
@@ -177,7 +198,7 @@ void LLWMIMethods::initCOMObjects()
 
     if (FAILED(mHR))
     {
-        LL_WARNS("AppInit") << "Could not set proxy blanket. Error code = 0x" << std::hex << mHR << LL_ENDL;
+        LL_WARNS("AppInit") << "Could not set proxy blanket. Error code = 0x" << std::hex << mHR << std::dec << LL_ENDL;
         cleanCOMObjects();
         return;               // Program has failed.
     }
@@ -186,9 +207,21 @@ void LLWMIMethods::initCOMObjects()
 
 void LLWMIMethods::cleanCOMObjects()
 {
-    pSvc->Release();
-    pLoc->Release();
-    CoUninitialize();
+    if (pSvc)
+    {
+        pSvc->Release();
+        pSvc = NULL;
+    }
+    if (pLoc)
+    {
+        pLoc->Release();
+        pLoc = NULL;
+    }
+    if (mComInitialized)
+    {
+        CoUninitialize();
+        mComInitialized = false;
+    }
 }
 
 bool LLWMIMethods::getWindowsProductNumber(unsigned char *unique_id, size_t len)
@@ -402,45 +435,87 @@ S32 LLMachineID::init()
 {
     size_t len = sizeof(static_unique_id);
     memset(static_unique_id, 0, len);
+    memset(static_legacy_id, 0, sizeof(static_legacy_id));
+    has_static_unique_id = false;
+    has_static_legacy_id = false;
     S32 ret_code = 0;
 #if LL_WINDOWS
-
-    LLWMIMethods comInit;
-
-    if (comInit.getWindowsProductNumber(static_legacy_id, len))
+    // Initialize process-wide COM security on the main thread before async WMI queries run.
+    HRESULT sec_hr = CoInitializeSecurity(
+        NULL,
+        -1,                          // COM authentication
+        NULL,                        // Authentication services
+        NULL,                        // Reserved
+        RPC_C_AUTHN_LEVEL_DEFAULT,   // Default authentication
+        RPC_C_IMP_LEVEL_IMPERSONATE, // Default Impersonation
+        NULL,                        // Authentication info
+        EOAC_NONE,                   // Additional capabilities
+        NULL                         // Reserved
+    );
+    if (FAILED(sec_hr) && sec_hr != RPC_E_TOO_LATE)
     {
-        // Bios id can change on windows update, so it is not the best id to use
-        // but since old viewer already use them, we might need this id to decode
-        // passwords
-        has_static_legacy_id = true;
+        LL_WARNS("AppInit") << "Failed to initialize security. Error code = 0x" << std::hex << sec_hr << std::dec << LL_ENDL;
     }
 
-    // Try motherboard/bios id, if it is present it is supposed to be sufficiently unique
-    if (comInit.getComputerSystemProductUUID(static_unique_id, len))
+    auto fut = std::async(std::launch::async, []()
     {
-        has_static_unique_id = true;
-        LL_DEBUGS("AppInit") << "Using product uuid as unique id" << LL_ENDL;
-    }
+        constexpr size_t id_len = sizeof(static_unique_id);
+        unsigned char local_unique_id[id_len] = {};
+        unsigned char local_legacy_id[id_len] = {};
+        bool has_unique = false;
+        bool has_legacy = false;
 
-    // Fallback to legacy
-    if (!has_static_unique_id)
-    {
-        if (has_static_legacy_id)
+        LLWMIMethods comInit;
+
+        if (comInit.getWindowsProductNumber(local_legacy_id, id_len))
         {
-            memcpy(static_unique_id, &static_legacy_id, len);
+            // Bios id can change on windows update, so it is not the best id to use
+            // but since old viewer already use them, we might need this id to decode
+            // passwords
+            has_legacy = true;
+        }
+
+        // Try motherboard/bios id, if it is present it is supposed to be sufficiently unique
+        if (comInit.getComputerSystemProductUUID(local_unique_id, id_len))
+        {
+            has_unique = true;
+            LL_DEBUGS("AppInit") << "Using product uuid as unique id" << LL_ENDL;
+        }
+
+        // Fallback to legacy
+        if (!has_unique && has_legacy)
+        {
+            memcpy(local_unique_id, local_legacy_id, id_len);
             // Since ids are identical, mark legacy as not present
             // to not cause retry's in sechandler
-            has_static_legacy_id = false;
-            has_static_unique_id = true;
+            has_legacy = false;
+            has_unique = true;
             LL_DEBUGS("AppInit") << "Using legacy serial" << LL_ENDL;
         }
-        else
+
+        if (has_legacy)
         {
-            return 1; // Program has failed.
+            memcpy(static_legacy_id, local_legacy_id, id_len);
         }
+        if (has_unique)
+        {
+            memcpy(static_unique_id, local_unique_id, id_len);
+        }
+        has_static_legacy_id = has_legacy;
+        has_static_unique_id = has_unique;
+
+        // Slipstream: the id itself is a machine fingerprint (bans / tracking): never logged.
+        LL_INFOS("AppInit") << "UniqueID: " << (has_static_unique_id ? "obtained" : "not available") << " (" << id_len
+                            << " bytes, value not logged)" << LL_ENDL;
+    }).share();
+
+    {
+        std::lock_guard<std::mutex> lock(sMachineIdMutex);
+        sMachineIdFuture = fut;
     }
 
-    ret_code=0;
+    LL_INFOS("AppInit") << "UniqueID: async WMI query started (" << len << " bytes, value not logged)" << LL_ENDL;
+    return 0;
 #elif LL_DARWIN
     if (getSerialNumber(static_unique_id, len))
     {
@@ -484,6 +559,9 @@ S32 LLMachineID::init()
 
 S32 LLMachineID::getUniqueID(unsigned char *unique_id, size_t len)
 {
+#if LL_WINDOWS
+    waitForMachineID();
+#endif
     if (has_static_unique_id)
     {
         memcpy ( unique_id, &static_unique_id, len);
@@ -494,6 +572,9 @@ S32 LLMachineID::getUniqueID(unsigned char *unique_id, size_t len)
 
 S32 LLMachineID::getLegacyID(unsigned char *unique_id, size_t len)
 {
+#if LL_WINDOWS
+    waitForMachineID();
+#endif
     if (has_static_legacy_id)
     {
         memcpy(unique_id, &static_legacy_id, len);

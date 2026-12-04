@@ -407,12 +407,9 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### What's Changed in `{tag}`
 
-- **New Night Sky & Stars controls in Preferences -> Extras:**
-  - **Enhanced stars** toggle *(on by default)* — makes night sky stars brighter and easier to see so FSR/DLSS upscaling or strong moonlight doesn't wash most of them out on a fresh install.
-  - **Star density** slider (`0.00` to `3.00`, live) — lets you dial up how many stars show up, working live in both Physical Night and classic Second Life skies without restarting.
-  - **Physical night sky** toggle right below so you can easily switch between the real star catalogue + Milky Way and classic SL stars without hunting through Debug Settings.
+- **Bugfixes:** Fixed a few startup bugs that should noticeably improve launch times.
 
-**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.3...{tag}
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.4...{tag}
 """
 
 
@@ -489,7 +486,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.4", help="Release tag name (e.g. v1.7.0.34-dog.4)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.5", help="Release tag name (e.g. v1.7.0.34-dog.5)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)
