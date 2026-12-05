@@ -30,6 +30,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <fstream>
 #include <map>
 #include <string>
 
@@ -55,6 +56,7 @@ namespace
     constexpr unsigned int TIMEOUT_SECONDS = 20;
     // Every version's notes; opened after an update when the feed can't name this build's.
     constexpr const char* RELEASE_NOTES_FALLBACK = "https://github.com/TheOmnom/Slipstream-Dog-Edition/releases";
+    constexpr const char* DOG_FEED_URL = "https://raw.githubusercontent.com/TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json";
 
     using Version = std::array<U64, 4>;
 
@@ -108,10 +110,54 @@ namespace
         return true;
     }
 
-    // The running build, or UpdateCheckFakeVersion when set (testing).
+    bool is_dog_edition_channel()
+    {
+        return LLVersionInfo::instance().getChannel().find("Dog Edition") != std::string::npos;
+    }
+
+    // Read <ExecutableDir>/dog_edition.json "feed_build" (e.g. "1.7.0.3405") if present.
+    bool read_dog_edition_feed_build(std::string& out_build)
+    {
+        const std::string path = gDirUtilp->getExecutableDir() + gDirUtilp->getDirDelimiter() + "dog_edition.json";
+        std::ifstream in(path, std::ios::binary);
+        if (!in) return false;
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (text.empty() || text.size() > 16 * 1024) return false;
+
+        boost::system::error_code ec;
+        const boost::json::value doc = boost::json::parse(text, ec);
+        if (ec || !doc.is_object()) return false;
+        const boost::json::value* fb = doc.as_object().if_contains("feed_build");
+        if (!fb || !fb->is_string()) return false;
+        out_build = std::string(fb->as_string());
+        return !out_build.empty();
+    }
+
+    // Explicit UpdateCheckFakeVersion override, then dog_edition.json, then default UpdateCheckFakeVersion,
+    // and finally LLVersionInfo.
     Version running_version(std::string& display)
     {
         Version v{};
+        if (LLControlVariable* fake_ctrl = gSavedSettings.getControl("UpdateCheckFakeVersion"))
+        {
+            if (!fake_ctrl->isDefault())
+            {
+                const std::string fake_val = fake_ctrl->getValue().asString();
+                if (!fake_val.empty() && parse_version(fake_val, v))
+                {
+                    display = fake_val;
+                    return v;
+                }
+            }
+        }
+
+        std::string dog_build;
+        if (read_dog_edition_feed_build(dog_build) && parse_version(dog_build, v))
+        {
+            display = dog_build;
+            return v;
+        }
+
         const std::string fake = gSavedSettings.getString("UpdateCheckFakeVersion");
         if (!fake.empty() && parse_version(fake, v))
         {
@@ -125,9 +171,14 @@ namespace
         return v;
     }
 
-    // Test/local builds (channel "Slipstream Test", BUILD 0) don't check on their own.
+    // Test/local builds (channel "Slipstream Test", BUILD 0) don't check on their own,
+    // unless running Slipstream - Dog Edition.
     bool is_test_build()
     {
+        if (is_dog_edition_channel())
+        {
+            return false;
+        }
         const LLVersionInfo& info = LLVersionInfo::instance();
         const LLVersionInfo::ViewerMaturity maturity = info.getViewerMaturity();
         return info.getBuild() == 0
@@ -140,13 +191,22 @@ namespace
     // reads the beta feed, which also carries finals.
     std::string feed_url()
     {
+        std::string url;
         if (SLUpdateApply::isJetstreamBuild())
         {
-            return gSavedSettings.getString("UpdateCheckURLJetstream");
+            url = gSavedSettings.getString("UpdateCheckURLJetstream");
         }
-        const bool release = LLVersionInfo::instance().getViewerMaturity() == LLVersionInfo::RELEASE_VIEWER
-                             && !gSavedSettings.getBOOL("UpdaterWillingToTest");
-        return gSavedSettings.getString(release ? "UpdateCheckURLRelease" : "UpdateCheckURLBeta");
+        else
+        {
+            const bool release = LLVersionInfo::instance().getViewerMaturity() == LLVersionInfo::RELEASE_VIEWER
+                                 && !gSavedSettings.getBOOL("UpdaterWillingToTest");
+            url = gSavedSettings.getString(release ? "UpdateCheckURLRelease" : "UpdateCheckURLBeta");
+        }
+        if (is_dog_edition_channel() && url.find("slipstreamviewer.org") != std::string::npos)
+        {
+            return DOG_FEED_URL;
+        }
+        return url;
     }
 
     bool is_release_feed()
@@ -301,11 +361,10 @@ namespace
         }
     }
 
-    // A manual check answers with a dialog: toasts aren't shown until after login, and
-    // the person is waiting for an answer anyway. The daily check uses a toast.
+    // Always show a modal dialog so updates are visible both on the login screen and in-world.
     void offer_update(const Feed& feed, const std::string& current, bool manual)
     {
-        const std::string suffix = manual ? "Modal" : "";
+        const std::string suffix = "Modal";
         sNotifiedBuild = feed.build;
         LLSD args;
         args["VERSION"] = feed.label;
@@ -356,7 +415,7 @@ namespace
         LLCore::HttpOptions::ptr_t options(new LLCore::HttpOptions);
         options->setTimeout(TIMEOUT_SECONDS);
         options->setRetries(0);
-        options->setFollowRedirects(false);
+        options->setFollowRedirects(true);
         options->setMaxBodyBytes(MAX_FEED_BYTES);
         LLCore::HttpHeaders::ptr_t headers(new LLCore::HttpHeaders);
         headers->append(HTTP_OUT_HEADER_ACCEPT, HTTP_CONTENT_JSON);
@@ -495,7 +554,7 @@ namespace SLUpdateChecker
 {
     void idle()
     {
-        if (LLStartUp::getStartupState() < STATE_STARTED || is_test_build()) return;
+        if (LLStartUp::getStartupState() < STATE_LOGIN_SHOW || is_test_build()) return;
         static LLCachedControl<bool> enabled(gSavedSettings, "UpdateCheckEnabled", true);
         if (!enabled) return;
         const double now = LLTimer::getTotalSeconds();

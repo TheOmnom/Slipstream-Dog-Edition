@@ -734,6 +734,16 @@
          function="SLAO.ToggleControl" />
       </menu_item_check>
       <menu_item_check
+       label="External Overlay..."
+       name="External Overlay">
+        <menu_item_check.on_check
+         function="Floater.IsOpen"
+         parameter="external_overlay" />
+        <menu_item_check.on_click
+         function="Floater.ToggleOrBringToFront"
+         parameter="external_overlay" />
+      </menu_item_check>
+      <menu_item_check
        label="AO Editor..."
        name="SL AO Editor">
         <menu_item_check.on_check
@@ -897,6 +907,16 @@
              function="SLAO.IsControlVisible" />
             <menu_item_check.on_click
              function="SLAO.ToggleControl" />
+        </menu_item_check>
+        <menu_item_check
+         label="External Overlay..."
+         name="External Overlay">
+            <menu_item_check.on_check
+             function="Floater.IsOpen"
+             parameter="external_overlay" />
+            <menu_item_check.on_click
+             function="Floater.ToggleOrBringToFront"
+             parameter="external_overlay" />
         </menu_item_check>
         <menu_item_check
          label="AO Editor..."

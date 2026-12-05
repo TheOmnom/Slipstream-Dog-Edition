@@ -139,6 +139,7 @@ Included in this package:
       * Preferences -> Extras: Firestorm log/AO importer, optional Firestorm AO controller, Enhanced Stars & Star Density slider
       * Fixed half-res ReSTIR/DLSS-RR shadow dots/diagonal banding & no-copy inventory transfer desync
       * [N-O] Fishing Spy (Auto-Fish) & Offline Inventory Sorter (tools\\inventory-sorter\\)
+      * External API Overlay window (resizable, opacity/click-through, localhost HTTP/JSON/image API — see OVERLAY_API.md)
 
 Enabling NVIDIA DLSS (Super Resolution / Ray Reconstruction / Frame Generation):
   NVIDIA's SDK license does not allow redistributing nvngx_dlss*.dll inside
@@ -267,6 +268,20 @@ def stage_viewer(stage_dir: Path, install_dir: Path, shim_dll: Path, version: st
         encoding="utf-8",
     )
 
+    staged_settings = stage_dir / "app_settings" / "settings.xml"
+    if staged_settings.is_file():
+        stxt = staged_settings.read_text(encoding="utf-8")
+        stxt, n = re.subn(
+            r'(<key>UpdateCheckFakeVersion</key>\s*<map>.*?<key>Value</key>\s*<string>)([^<]*)(</string>)',
+            lambda m: f"{m.group(1)}{feed_build}{m.group(3)}",
+            stxt,
+            count=1,
+            flags=re.DOTALL,
+        )
+        if n == 1:
+            staged_settings.write_text(stxt, encoding="utf-8")
+
+    shutil.copy2(REPO_ROOT / "docs" / "OVERLAY_API.md", stage_dir / "OVERLAY_API.md")
     write_dog_readme(stage_dir / "DOG_EDITION_README.txt", version)
     audit_stage(stage_dir)
 
@@ -306,6 +321,14 @@ def stage_overlay(overlay_dir: Path, shim_dll: Path, version: str) -> None:
         REPO_ROOT / "indra" / "newview" / "skins" / "default" / "textures" / "phosphor" / "fish.svg",
         fish_dst / "fish.svg",
     )
+    shutil.copy2(REPO_ROOT / "docs" / "OVERLAY_API.md", overlay_dir / "OVERLAY_API.md")
+    xui_en_dst = overlay_dir / "indra" / "newview" / "skins" / "default" / "xui" / "en"
+    xui_en_dst.mkdir(parents=True, exist_ok=True)
+    for xui_name in ("floater_external_overlay.xml", "floater_fs_ao.xml", "floater_sl_viewer_import.xml"):
+        shutil.copy2(
+            REPO_ROOT / "indra" / "newview" / "skins" / "default" / "xui" / "en" / xui_name,
+            xui_en_dst / xui_name,
+        )
     audit_stage(overlay_dir)
 
 
@@ -407,9 +430,11 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### What's Changed in `{tag}`
 
-- **Bugfixes:** Fixed a few startup bugs that should noticeably improve launch times.
+- **Update notifications fixed:** Update checks now run on the login screen as well as in-world (with a faster initial check), follow GitHub redirects cleanly, read the installed Dog Edition build version (`dog_edition.json` / `UpdateCheckFakeVersion`), and surface a clear popup whenever a new Dog Edition release is available.
+- **External API Overlay window (text & images):** Added an optional, resizable, adjustable-opacity, click-through-capable in-viewer **External Overlay** window with a dockable toolbar button, persistent window position/size/settings across show/hide & relogs, and a localhost-only `http://127.0.0.1:47621/api/v1/` HTTP/JSON/image API for external tools (translators, captions, alerts, image widgets; see `docs/OVERLAY_API.md`).
+- **Skin SSS color-bleeding fix:** Added a geometric-normal fold barrier and wide-gap depth tolerance clamp to the Vulkan separable Skin SSS shader (`clean_deferred_light.comp`) to eliminate vertical pink/orange bleed strips above bright reflective surfaces (such as glossy lower lips) when DLSS is enabled.
 
-**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.4...{tag}
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.5...{tag}
 """
 
 
@@ -486,7 +511,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.5", help="Release tag name (e.g. v1.7.0.34-dog.5)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.6", help="Release tag name (e.g. v1.7.0.34-dog.6)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)

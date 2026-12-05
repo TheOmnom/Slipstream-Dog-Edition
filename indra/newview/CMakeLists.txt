@@ -206,6 +206,7 @@ set(viewer_SOURCE_FILES
     slcurvemodel.cpp
     sldaycyclelandmarks.cpp
     sldiscordpresence.cpp
+    slexternaloverlay.cpp
     slfloaterao.cpp
     slfloaterfirstrun.cpp
     slfloatergesturesets.cpp
@@ -1240,6 +1241,7 @@ set(viewer_HEADER_FILES
     slcurvemodel.h
     sldaycyclelandmarks.h
     sldiscordpresence.h
+    slexternaloverlay.h
     slfloaterao.h
     slfloaterfirstrun.h
     slfloatergesturesets.h

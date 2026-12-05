@@ -236,6 +236,7 @@
 #include "slswim.h"
 #include "sldatausage.h"
 #include "sldiscordpresence.h"
+#include "slexternaloverlay.h"
 #include "slupdatechecker.h"
 #include "slrevocationupdater.h"
 #include "slsettingsmigration.h"
@@ -1232,6 +1233,7 @@ bool LLAppViewer::init()
 #if SL_TESTCTL
     SLTestCtl::start();
 #endif
+    SLExternalOverlayAPI::start();
 
     // Initialize settings early so that the defaults for ignorable dialogs are
     // picked up and then correctly re-saved after launching the updater (STORM-1268).
@@ -2799,6 +2801,7 @@ bool LLAppViewer::cleanup()
 #if SL_TESTCTL
     SLTestCtl::stop();
 #endif
+    SLExternalOverlayAPI::stop();
     SLBench::shutdown();   // #1304: settings a bench run changed go back; the capture writer is joined
 
     //ditch LLVOAvatarSelf instance
@@ -13167,6 +13170,7 @@ void LLAppViewer::idle()
 
     // Update check (#293): a few seconds after login, then once a day; cheap otherwise.
     SLUpdateChecker::idle();
+    SLExternalOverlayAPI::idle();
 
     // Certificate revocation: CRLSet refresh shortly after startup, then every 6 h.
     SLRevocationUpdater::idle();

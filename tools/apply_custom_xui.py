@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DOG_GITHUB_REPO = "TheOmnom/Slipstream-Dog-Edition"
 DOG_FEED_URL = f"https://raw.githubusercontent.com/{DOG_GITHUB_REPO}/main/docs/update-feed.json"
 DOG_RELEASES_URL = f"https://github.com/{DOG_GITHUB_REPO}/releases"
-DEFAULT_DOG_TAG = "v1.7.0.34-dog.5"
+DEFAULT_DOG_TAG = "v1.7.0.34-dog.6"
 
 
 def compute_feed_build(viewer_version: str, dog_tag: str) -> str:
@@ -77,6 +77,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         r"skins\default\xui\en\panel_preferences_extras.xml",
         r"skins\default\xui\en\floater_fs_ao.xml",
         r"skins\default\xui\en\floater_sl_viewer_import.xml",
+        r"skins\default\xui\en\floater_external_overlay.xml",
     ]
 
     if backup_dir is not None:
@@ -124,6 +125,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         "panel_preferences_extras.xml",
         "floater_fs_ao.xml",
         "floater_sl_viewer_import.xml",
+        "floater_external_overlay.xml",
     ):
         src_xui = REPO_ROOT / "indra" / "newview" / "skins" / "default" / "xui" / "en" / xui_name
         dst_xui = install_dir / "skins" / "default" / "xui" / "en" / xui_name
@@ -154,6 +156,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
     # 2. app_settings\commands.xml
     p = install_dir / r"app_settings\commands.xml"
     txt = p.read_text(encoding="utf-8")
+    cmd_changed = False
     if 'name="fishing_spy"' not in txt:
         block = (
             '  <command name="fishing_spy"\n'
@@ -170,19 +173,48 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         if "</commands>" not in txt:
             raise RuntimeError("Missing </commands> in commands.xml")
         txt = txt.replace("</commands>", block + "</commands>", 1)
+        cmd_changed = True
+    if 'name="external_overlay"' not in txt:
+        block = (
+            '  <command name="external_overlay"\n'
+            '           available_in_toybox="true"\n'
+            '           icon="Command_ExternalOverlay_Icon"\n'
+            '           label_ref="Command_ExternalOverlay_Label"\n'
+            '           tooltip_ref="Command_ExternalOverlay_Tooltip"\n'
+            '           execute_function="Floater.ToggleOrBringToFront"\n'
+            '           execute_parameters="external_overlay"\n'
+            '           is_running_function="Floater.IsOpen"\n'
+            '           is_running_parameters="external_overlay"\n'
+            '           />\n'
+        )
+        if "</commands>" not in txt:
+            raise RuntimeError("Missing </commands> in commands.xml")
+        txt = txt.replace("</commands>", block + "</commands>", 1)
+        cmd_changed = True
+    if cmd_changed:
         p.write_text(txt, encoding="utf-8")
-        print("[2] Added fishing_spy to app_settings/commands.xml")
+        print("[2] Updated app_settings/commands.xml")
 
     # 3 & 4. textures.xml
     for idx, rel in [(3, r"skins\default\textures\textures.xml"), (4, r"skins\slipstream\textures\textures.xml")]:
         p = install_dir / rel
         txt = p.read_text(encoding="utf-8")
+        tex_changed = False
         if 'name="Command_FishingSpy_Icon"' not in txt:
             line_ins = '  <texture name="Command_FishingSpy_Icon"   file_name="toolbar_icons/script.png"       preload="true" vector_file="phosphor/fish.svg" vector_color="IconColor" vector_box="0.056,0.056,0.944,0.944" />\n'
             m = re.search(r'(  <texture name="Command_Webbrowser_Icon"[^\n]*\n)', txt)
             if not m:
                 raise RuntimeError(f"Command_Webbrowser_Icon anchor not found in {rel}")
             txt = txt[: m.end()] + line_ins + txt[m.end() :]
+            tex_changed = True
+        if 'name="Command_ExternalOverlay_Icon"' not in txt:
+            line_ins = '  <texture name="Command_ExternalOverlay_Icon" file_name="toolbar_icons/script.png"    preload="true" vector_file="phosphor/stack.svg" vector_color="IconColor" vector_box="0.056,0.056,0.944,0.944" />\n'
+            m = re.search(r'(  <texture name="Command_FishingSpy_Icon"[^\n]*\n)', txt)
+            if not m:
+                raise RuntimeError(f"Command_FishingSpy_Icon anchor not found in {rel}")
+            txt = txt[: m.end()] + line_ins + txt[m.end() :]
+            tex_changed = True
+        if tex_changed:
             p.write_text(txt, encoding="utf-8")
             print(f"[{idx}] Updated {rel}")
 
@@ -198,6 +230,16 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         anchor = '  <string name="Command_Webbrowser_Label">Web Browser</string>\n'
         if anchor not in txt:
             raise RuntimeError("Command_Webbrowser_Label anchor not found in strings.xml")
+        txt = txt.replace(anchor, anchor + ins, 1)
+        str_changed = True
+    if 'name="Command_ExternalOverlay_Label"' not in txt:
+        ins = (
+            '  <string name="Command_ExternalOverlay_Label">Overlay</string>\n'
+            '  <string name="Command_ExternalOverlay_Tooltip">Open or close the External API Overlay window</string>\n'
+        )
+        anchor = '  <string name="Command_FishingSpy_Tooltip">Toggle [N-O] Fishing Spy (auto-triggers Ctrl+N on Cast and Ctrl+X on Reel)</string>\n'
+        if anchor not in txt:
+            raise RuntimeError("Command_FishingSpy_Tooltip anchor not found in strings.xml")
         txt = txt.replace(anchor, anchor + ins, 1)
         str_changed = True
     about_header = (
@@ -272,6 +314,23 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
             '        </menu_item_check>\n'
         )
         txt = txt[: m.end()] + ins + txt[m.end() :]
+    if 'name="External Overlay"' not in txt:
+        txt = re.sub(
+            r'(<menu_item_check\b[^>]*\bname="SL AO Control">.*?</menu_item_check>\n)',
+            r'\1'
+            '      <menu_item_check\n'
+            '       label="External Overlay..."\n'
+            '       name="External Overlay">\n'
+            '        <menu_item_check.on_check\n'
+            '         function="Floater.IsOpen"\n'
+            '         parameter="external_overlay" />\n'
+            '        <menu_item_check.on_click\n'
+            '         function="Floater.ToggleOrBringToFront"\n'
+            '         parameter="external_overlay" />\n'
+            '      </menu_item_check>\n',
+            txt,
+            flags=re.DOTALL,
+        )
     for menu_path, idx_tag in [(install_dir / r"skins\default\xui\en\menu_viewer.xml", "[6]"), (install_dir / r"skins\default\xui\en\menu_login.xml", "[6b]")]:
         cur_txt = txt if idx_tag == "[6]" else menu_path.read_text(encoding="utf-8")
         new_txt = re.sub(
@@ -538,6 +597,12 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         ("SlipstreamFirestormAOController", "Use the compact/expandable Firestorm-style Animation Overrider controller window instead of the default AO control bar.", "Boolean", "integer", "0"),
         ("SlipstreamEnhancedStars", "Boost night-sky star size and contrast so stars stay clearly visible through moonlight and FSR/DLSS upscaling.", "Boolean", "integer", "1"),
         ("SlipstreamStarDensity", "Live multiplier (0.0 to 3.0) for night-sky star density and faint-star visibility in both Physical Night and classic Second Life skies.", "F32", "real", "1.0"),
+        ("SlipstreamExternalOverlayApiEnabled", "Enable the localhost (127.0.0.1) HTTP/JSON API for pushing external text to the External Overlay window.", "Boolean", "integer", "1"),
+        ("SlipstreamExternalOverlayPort", "TCP port on 127.0.0.1 for the External Overlay HTTP API.", "U32", "integer", "47621"),
+        ("SlipstreamExternalOverlayOpacity", "Background opacity (0.0 to 1.0) of the External Overlay window.", "F32", "real", "0.75"),
+        ("SlipstreamExternalOverlayClickThrough", "Pass clicks and scroll through the External Overlay window (the Click-through checkbox stays interactive).", "Boolean", "integer", "0"),
+        ("SlipstreamExternalOverlayMaxLines", "Maximum buffered entries retained in the External Overlay window.", "U32", "integer", "200"),
+        ("SlipstreamExternalOverlayRect", "Saved fallback window rectangle (left, top, right, bottom) for the External Overlay window.", "Rect", "array", "\n        <integer>0</integer>\n        <integer>0</integer>\n        <integer>0</integer>\n        <integer>0</integer>\n      "),
     ]
     to_add = []
     for key, comment, typ, vtag, val in custom_defs:

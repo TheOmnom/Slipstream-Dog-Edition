@@ -110,3 +110,13 @@ Toggleable from:
 - The toolbar fish icon (**Auto-Fish**, drag onto any toolbar from Toolbar Buttons if not pinned)
 - Top menu: **World -> Auto-Fish ([N-O] Fishing Spy)**
 - **Quick Prefs** (`Auto-Fish ([N-O] Fishing Spy)` checkbox at the bottom)
+
+---
+
+## 12. External API Overlay (`127.0.0.1:47621`)
+
+Resizable in-viewer overlay window designed for external tools (such as realtime voice/chat translators, captions, or alerts). See **[docs/OVERLAY_API.md](docs/OVERLAY_API.md)** for full HTTP/JSON endpoints and examples.
+
+- **Dockable toolbar button:** Add **Overlay** to any dock from **Toolbar Buttons** (or open from **Avatar -> External Overlay...** / **Preferences -> Extras**).
+- **Controls:** Adjustable bottom **Opacity** slider, **Clear** button, and a **Click-through** checkbox that lets clicks and scroll pass straight into the 3D world while keeping the checkbox itself clickable.
+- **Images & Text:** Supports colored/prefixed scrolling text, live in-place line updates (`/update`), inline images (`image_base64` / `image_path`), and a resizable pinned image slot (`POST /api/v1/image`, PNG/JPEG/WebP/GIF/BMP/TGA).

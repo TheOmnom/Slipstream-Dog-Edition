@@ -122,19 +122,21 @@ def verify_install(install_dir: Path, appdata_dir: Path) -> int:
 
     # 5. All XML files + icons + branding + bundled Inventory Sorter
     checks = [
-        (r"app_settings\commands.xml", ["fishing_spy", "FishingSpyEnabled"]),
-        (r"app_settings\settings.xml", ["FishingSpyEnabled", "GeminiTranslateEnabled", "SlipstreamMaxDLSS", "SlipstreamAutoPlayMusic", "SlipstreamAutoPlayPrimMedia", "TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json"]),
-        (r"skins\default\textures\textures.xml", ["Command_FishingSpy_Icon"]),
-        (r"skins\slipstream\textures\textures.xml", ["Command_FishingSpy_Icon"]),
-        (r"skins\default\xui\en\strings.xml", ["Command_FishingSpy_Label", "Command_FishingSpy_Tooltip", "<string name=\"APP_NAME\">Slipstream - Dog Edition</string>"]),
+        (r"app_settings\commands.xml", ["fishing_spy", "FishingSpyEnabled", "external_overlay"]),
+        (r"app_settings\settings.xml", ["FishingSpyEnabled", "GeminiTranslateEnabled", "SlipstreamMaxDLSS", "SlipstreamAutoPlayMusic", "SlipstreamAutoPlayPrimMedia", "SlipstreamExternalOverlayApiEnabled", "TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json"]),
+        (r"skins\default\textures\textures.xml", ["Command_FishingSpy_Icon", "Command_ExternalOverlay_Icon"]),
+        (r"skins\slipstream\textures\textures.xml", ["Command_FishingSpy_Icon", "Command_ExternalOverlay_Icon"]),
+        (r"skins\default\xui\en\strings.xml", ["Command_FishingSpy_Label", "Command_FishingSpy_Tooltip", "Command_ExternalOverlay_Label", "Command_ExternalOverlay_Tooltip", "<string name=\"APP_NAME\">Slipstream - Dog Edition</string>"]),
         (r"skins\default\xui\en\notifications.xml", ["TheOmnom/Slipstream-Dog-Edition/releases"]),
-        (r"skins\default\xui\en\menu_viewer.xml", ["AutoFishSpy", "FishingSpyEnabled", "Check for Dog Edition updates"]),
+        (r"skins\default\xui\en\menu_viewer.xml", ["AutoFishSpy", "FishingSpyEnabled", "Check for Dog Edition updates", "External Overlay"]),
         (r"skins\default\xui\en\menu_login.xml", ["Check for Dog Edition updates"]),
         (r"skins\default\xui\en\floater_quick_prefs.xml", ["qp_max_dlss", "qp_fishing_spy"]),
         (r"skins\default\xui\en\floater_preferences_graphics_advanced.xml", ["MaxDlssToggle", "SlipstreamMaxDLSS"]),
         (r"skins\default\xui\en\menu_inventory.xml", ["Organize Folder", "Export Folder", 'name="New Folder"', 'parameter="category"']),
         (r"skins\default\xui\en\floater_im_session.xml", ["translate_toggle_btn", "translate_match_btn", "translate_settings_btn", 'width="468"']),
         (r"skins\default\xui\en\panel_preferences_sound_general.xml", ["autoplay_music_stream_check", "autoplay_prim_media_check"]),
+        (r"skins\default\xui\en\panel_preferences_extras.xml", ["SlipstreamExternalOverlayApiEnabled", "open_external_overlay_btn"]),
+        (r"skins\default\xui\en\floater_external_overlay.xml", ["overlay_output", "opacity_slider", "click_through_cb"]),
     ]
     for rel, needles in checks:
         fp = install_dir / rel

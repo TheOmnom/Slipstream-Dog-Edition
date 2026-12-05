@@ -35,8 +35,8 @@
 // link in the browser. Signature verification of the feed is phase 2.
 namespace SLUpdateChecker
 {
-    // Seconds after login before the first scheduled check, and between checks.
-    constexpr double FIRST_CHECK_DELAY = 20.0;
+    // Seconds after login screen / login before the first scheduled check, and between checks.
+    constexpr double FIRST_CHECK_DELAY = 5.0;
     constexpr double CHECK_INTERVAL = 24.0 * 60.0 * 60.0;
 
     // Call every frame from LLAppViewer::idle(); cheap. Once logged in, runs the
