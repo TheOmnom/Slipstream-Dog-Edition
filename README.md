@@ -13,9 +13,9 @@
 
 My personal fork of [Slipstream Viewer](https://git.slipstreamviewer.org/sky_line/Slipstream), the GPU-driven Vulkan Second Life viewer.
 
-I didn't set out to maintain a viewer fork. I just kept fixing little things that bugged me in-world — Bluetooth headphones dropping into muddy phone-call mode, parcel music not auto-playing unless MOAP spam also auto-played on every shop sign, my selection beam leaking to other avatars even when turned off, mesh LODs failing to auto-fill, 15 years of unorganized inventory folders — until every Jetstream update turned into a half-hour chore of re-applying patches and editing XML files by hand.
+I didn't set out to maintain a viewer fork. I just kept fixing little things that bugged me in-world — Bluetooth headphones dropping into muddy phone-call mode, parcel music not auto-playing unless MOAP spam also auto-played on every shop sign, my selection beam leaking to other avatars even when turned off, Firestorm logs and `#AO` sets needing a clean path over, night-sky stars getting smeared away by upscalers, mesh LODs failing to auto-fill, 15 years of unorganized inventory folders — until every Jetstream update turned into a half-hour chore of re-applying patches and editing XML files by hand.
 
-So here it is all in one place, packaged on the **Releases** page and wired up so updating to a new Jetstream build takes about fifteen seconds.
+So here it is all in one place, packaged on the **Releases** page and wired up so updating to a new Jetstream build takes about fifteen seconds, with in-viewer update notifications when a new Dog Edition build ships.
 
 > Upstream credit belongs completely to the Slipstream contributors for writing a legitimately modern Vulkan / ray-traced viewer from scratch. If you want stock Slipstream, grab it from [slipstreamviewer.org](https://slipstreamviewer.org). Nothing here is affiliated with Linden Lab or upstream Slipstream.
 
@@ -47,6 +47,38 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` binarie
 
 ---
 
+## Feature Showcase
+
+<table>
+  <tr>
+    <td colspan="2" align="center">
+      <a href="docs/assets/preview-external-overlay.png">
+        <img src="docs/assets/preview-external-overlay.png" alt="External API Overlay and Physical Night Sky Showcase" width="100%">
+      </a>
+      <br>
+      <sub><b>External API Overlay &amp; Night Sky Controls</b> — Translucent, zero-focus-steal, click-through HUD driven over localhost HTTP/JSON (<code>127.0.0.1:47621</code>) with pinned &amp; inline images, paired with live <i>Physical Night Sky</i> &amp; <i>Enhanced Stars</i> controls.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="docs/assets/preview-extras-prefs.png">
+        <img src="docs/assets/preview-extras-prefs.png" alt="Preferences Extras Tab Showcase" width="100%">
+      </a>
+      <br>
+      <sub><b>Preferences &rarr; Extras</b> — Firestorm teleport/location/chat log merger (with backup &amp; undo), non-destructive <code>#Firestorm/#AO</code> import &amp; AO controller, live <i>Night Sky &amp; Stars</i> controls, and <i>External API Overlay</i> toggles.</sub>
+    </td>
+    <td width="50%" align="center">
+      <a href="docs/assets/preview-translator-im.png">
+        <img src="docs/assets/preview-translator-im.png" alt="Live IM Translator and Unread Friend Glow Showcase" width="100%">
+      </a>
+      <br>
+      <sub><b>Live IM Translator, <code>Lang Match</code> &amp; Unread Friend Glow</b> — Fast-lane Gemini translation with model selector, per-IM automatic language matching, and warm amber-gold unread friend pulses.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## What's different in Dog Edition
 
 <p align="right">
@@ -55,19 +87,21 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` binarie
 
 Every change here solves a concrete annoyance I actually ran into:
 
+- **External API Overlay (`127.0.0.1:47621`):** Translucent, resizable in-viewer overlay window with a dockable **Overlay** toolbar button, adjustable opacity slider, persistent geometry across show/hide/relogs, zero focus stealing, and a **Click-through** toggle that keeps itself clickable while camera drags pass through to the world. External scripts can push colored/prefixed lines, live in-place updates, inline images, and a pinned top image slot via localhost HTTP/JSON — see [docs/OVERLAY_API.md](docs/OVERLAY_API.md).
+- **Preferences -> Extras — Firestorm Importer & AO Controller:** Non-destructively merge teleport history, typed location history, and nearby/IM chat transcripts from Firestorm (or another viewer) with automatic backup & undo, or switch on the expandable **Firestorm-style AO controller** with instant animation search, local preview, and one-click `#Firestorm/#AO` flag import.
+- **Live Night Sky & Stars Controls:** Under **Preferences -> Extras**, toggle **Enhanced stars** (keeps sub-pixel stars crisp against FSR/DLSS upscaling), **Physical night sky** (real star catalogue & Milky Way panorama), and dial **Star density** (`0.00`–`3.00`) in real time with no restart needed.
+- **Vulkan Rendering, Ray Tracing & Startup Fixes:** Eliminates vertical skin SSS color bleeding across geometric folds (`clean_deferred_light.comp`), fixes ReSTIR GI & DLSS-RR edge artifacts, speeds up cold/warm viewer startup, and includes a one-click **`Max DLSS`** checkbox (with full previous-CVAR snapshot & revert).
+- **Live IM / Chat Translator + Per-IM `Lang Match` + Model Selector:** Plug in your Gemini API key once in an IM window and toggle **Translate: On/Off**. Flip **Lang Match: On** right beside it and your replies automatically match whatever language the other person just typed in that specific IM. Pick your translation model (`gemini-3.5-flash-lite` for busy clubs up through `gemini-4-neon`), backed by a dedicated fast-lane outgoing thread and parallel incoming worker pool.
+- **Unread Friend IM Glow:** Unread IMs from people on your friends list pulse in warm amber-gold both on the Conversations toolbar button and on their row so you actually spot them in a crowded chat stack.
 - **Bluetooth headphones stay in stereo (`llwebrtc.dll` patch):** WebRTC on Windows loves opening your headset in `AudioCategory_Communications` (16 kHz mono HFP mode, which sounds like a tin can over VOIP). A tiny two-byte patch flips it to `AudioCategory_Media` so music, world audio, and headset playback stay crisp.
 - **Parcel music auto-plays; prim media waits for a click:** Leave parcel radio streams auto-playing when you hop parcels while forcing Media on a Prim (MOAP) boards to stay silent until you click them yourself. Both checkboxes sit right under Preferences -> Sound & Media.
 - **No more selection beam leaks:** In stock Slipstream 1.6/1.7, unchecking *Let others see my selection beam* stopped `BEAM`, `POINT`, and `SPHERE` packets, yet still let `SPIRAL`, `EDIT`, and `POINTAT` packets slip through so people nearby still saw you pointing at things you clicked. Turning off `SendSelectionBeam` now keeps all of them local.
-- **Inventory Organizer + Disk Exporter:** Right-click any folder for **Organize...** (bulk category cleanup or pasteable `MKDIR` / `MOVE` / `TRASH` scripts) or **Export Folder to Disk...** for full-perm items in My Inventory and the Governor Linden Library (converts J2K textures cleanly to PNG, dumps scripts/notecards, writes a CSV manifest).
-- **Offline Inventory Sorter app (`tools/inventory-sorter/`):** Browser-based sorter (no server, runs locally from disk) with sticky Pinned Folders that writes exact `Scripted Input` commands you can paste straight into the viewer.
-- **Live IM / Chat Translator + Lang Match:** Plug in your Gemini API key once in an IM window and toggle **Translate: On/Off**. Flip **Lang Match: On** right beside it and your replies automatically match whatever language the other person just typed to you in that specific IM.
-- **Unread Friend IM Glow:** Unread IMs from people on your friends list pulse in warm amber-gold both on the Conversations toolbar button and on their row so you actually spot them in a crowded chat stack.
+- **Inventory Organizer, Offline Sorter & Disk Exporter:** Right-click any folder for **Organize...** (bulk category cleanup or pasteable `MKDIR` / `MOVE` / `TRASH` scripts from the offline browser-based `tools/inventory-sorter/` with sticky Pinned Folders) or **Export Folder to Disk...** for full-perm items in My Inventory and the Governor Linden Library (converts J2K textures cleanly to PNG, dumps scripts/notecards, writes a CSV manifest) — plus fixed no-copy drop synchronization.
 - **Mesh Uploader Companion LOD Auto-Fill:** Pick your `_HIGH` file and let it fill `_MED`, `_LOW`, `_LOWEST`, `_PHYS`, or `LOD0`-`LOD3` across `.glb`, `.gltf`, `.dae`, and `.fbx` without fighting naming quirks.
-- **One-Click `Max DLSS` Toggle:** One checkbox in Quick Prefs and Advanced Graphics cranks up RT GI (ReSTIR), RT Reflections, Full-Res RTAO, RT Mirrors, Ray Reconstruction, BC7 textures, and `-0.75` mip bias — and unchecking it restores every previous value instead of leaving your settings trashed.
 - **`[N-O]` Fishing Spy (`Auto-Fish`):** Watches local chat for `[N-O]` rod messages and sends `Ctrl+N` / `Ctrl+X` cleanly via SDL events. Toggleable from the toolbar fish icon, World menu, or Quick Prefs.
-- **Saner background defaults:** `BackgroundFPSLimit` bumped from `25` to `60`, plus relaxed media plugin concurrency defaults so multiple web panels don't choke each other.
+- **In-Viewer Update Notifications & Saner Defaults:** Notifies you on the login screen and in-world when a newer Dog Edition build is published on GitHub Releases, bumps `BackgroundFPSLimit` from `25` to `60`, and relaxes media plugin concurrency defaults.
 
-For where every button lives in the UI, read [FEATURES.md](FEATURES.md).
+For where every button lives in the UI, read [FEATURES.md](FEATURES.md) and [docs/OVERLAY_API.md](docs/OVERLAY_API.md).
 
 ---
 
@@ -91,7 +125,8 @@ Read [UPDATING.md](UPDATING.md) when the next Jetstream update hits.
 - `tools/resolve_viewer_symbols.py` — PE64 `.pdata` + string xref analyzer (`--verify` / `--write`)
 - `tools/publish_release.py` & `tools/dog_edition_installer.nsi` — package builder (`Setup.exe`, `win64.zip`, `Overlay.zip`, `SHA256SUMS`) and GitHub Release publisher
 - `tools/inventory-sorter/` — offline inventory organizer web app
-- `docs/assets/` — pawprint emblem, ICO, and README/Release banner
+- `docs/OVERLAY_API.md` — External API Overlay HTTP/JSON endpoint specification
+- `docs/assets/` — pawprint emblem, ICO, README/Release banner, and UI showcase previews (`preview-*.png`)
 
 ---
 
