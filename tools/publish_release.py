@@ -137,9 +137,10 @@ Included in this package:
       * Live IM Translator + Per-IM Lang Match + Unread Friend IM Glow
       * Mesh Uploader companion LOD auto-fill & One-Click Max DLSS toggle (+ full-res RT shadows revert)
       * Preferences -> Extras: Firestorm log/AO importer, optional Firestorm AO controller, Enhanced Stars & Star Density slider
-      * Fixed half-res ReSTIR/DLSS-RR shadow dots/diagonal banding & no-copy inventory transfer desync
+      * Fixed no-copy inventory transfer desync & 16 GB GPU VRAM tier detection
       * [N-O] Fishing Spy (Auto-Fish) & Offline Inventory Sorter (tools\\inventory-sorter\\)
       * External API Overlay window (resizable, opacity/click-through, localhost HTTP/JSON/image API — see OVERLAY_API.md)
+      * Object / Foliage Brush Mode (Build -> Object Brush...) for painting copyable objects or folders onto terrain or mesh/prims
 
 Enabling NVIDIA DLSS (Super Resolution / Ray Reconstruction / Frame Generation):
   NVIDIA's SDK license does not allow redistributing nvngx_dlss*.dll inside
@@ -430,11 +431,12 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### What's Changed in `{tag}`
 
-- **Update notifications fixed:** Update checks now run on the login screen as well as in-world (with a faster initial check), follow GitHub redirects cleanly, read the installed Dog Edition build version (`dog_edition.json` / `UpdateCheckFakeVersion`), and surface a clear popup whenever a new Dog Edition release is available.
-- **External API Overlay window (text & images):** Added an optional, resizable, adjustable-opacity, click-through-capable in-viewer **External Overlay** window with a dockable toolbar button, persistent window position/size/settings across show/hide & relogs, and a localhost-only `http://127.0.0.1:47621/api/v1/` HTTP/JSON/image API for external tools (translators, captions, alerts, image widgets; see `docs/OVERLAY_API.md`).
-- **Skin SSS color-bleeding fix:** Added a geometric-normal fold barrier and wide-gap depth tolerance clamp to the Vulkan separable Skin SSS shader (`clean_deferred_light.comp`) to eliminate vertical pink/orange bleed strips above bright reflective surfaces (such as glossy lower lips) when DLSS is enabled.
+- **Object Brush Mode (`Build -> Object Brush...` or the dockable Object Brush toolbar button):** Lets you paint copyable objects or whole inventory folders directly into the world like a foliage/scatter brush instead of dragging and placing things one by one — great for forests, grass, rocks, clutter, or landscaping. Drag any copyable objects or folders into the Brush Palette, turn Brush Mode on, and click or drag across the ground to scatter them inside a live preview circle (resize on the fly with `[` / `]` or `Shift+Scroll`, hold `Alt` to move the camera). Includes per-item spawn weights, placement order (weighted random, balanced shuffle, or sequential), objects-per-click density, minimum spacing so trunks don't stack on top of each other, random rotation, scale jitter, ground sink, optional slope alignment, a toggle for terrain-only vs. painting onto mesh/prims too, a parcel Land Impact safety reserve so you don't accidentally max out your land, and one-click **Undo Last Stroke** (`Ctrl+Z`) / **Stop Queue**.
+- **External API Overlay fonts:** Added 5 built-in font size presets (`small`, `medium`, `large`, `xlarge`, `huge`) plus support for picking custom sizes and installed OS system fonts via the localhost API (see `docs/OVERLAY_API.md`).
+- **Chat / IM Translator expanded to 137 languages:** Expanded the alphabetical language list to 137 languages, including Mohawk.
+- **Graphics & GPU fixes:** Reverted the experimental shader edits back to clean upstream `1.7.0.34` to get rid of bright-surface ghosting trails and blocky shadows when zooming out, and fixed GPU VRAM rounding so 16 GB cards properly detect as top-tier instead of falling just short.
 
-**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.5...{tag}
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.6...{tag}
 """
 
 
@@ -511,7 +513,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.6", help="Release tag name (e.g. v1.7.0.34-dog.6)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.7", help="Release tag name (e.g. v1.7.0.34-dog.7)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)

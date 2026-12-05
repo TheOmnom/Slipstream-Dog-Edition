@@ -48,7 +48,7 @@ Open any IM window and look right next to the chat search button:
   - Short filler like `"ok"`, `"haha"`, or emojis won't clobber the detected language.
   - Even if they messaged you *before* you toggled `Translate` on, clicking `Lang Match: On` catches up on the incoming language in the background.
   - Turning `Lang Match: Off` goes back to your default configured **Outgoing Language**.
-- **Gear button:** Opens the settings dialog for your Gemini API key (stored locally in `%APPDATA%\SlipstreamViewer\gemini_translate.ini`, never committed to git), default outgoing/incoming languages, and **Translation Model** selector (`gemini-3.5-flash-lite` default for busy clubs up through `gemini-4-neon`). Outgoing messages run on a dedicated fast-lane thread with HTTP keep-alive and automatic fast-model failover, backed by a parallel incoming worker pool so heavy club chat won't stall your replies.
+- **Gear button:** Opens the settings dialog for your Gemini API key (stored locally in `%APPDATA%\SlipstreamViewer\gemini_translate.ini`, never committed to git), default outgoing/incoming languages (137 languages supported, including Mohawk), and **Translation Model** selector (`gemini-3.5-flash-lite` default for busy clubs up through `gemini-4-neon`). Outgoing messages run on a dedicated fast-lane thread with HTTP keep-alive and automatic fast-model failover, backed by a parallel incoming worker pool so heavy club chat won't stall your replies.
 
 ---
 
@@ -120,3 +120,14 @@ Resizable in-viewer overlay window designed for external tools (such as realtime
 - **Dockable toolbar button:** Add **Overlay** to any dock from **Toolbar Buttons** (or open from **Avatar -> External Overlay...** / **Preferences -> Extras**).
 - **Controls:** Adjustable bottom **Opacity** slider, **Clear** button, and a **Click-through** checkbox that lets clicks and scroll pass straight into the 3D world while keeping the checkbox itself clickable.
 - **Images, Text & Fonts:** Supports colored/prefixed scrolling text, live in-place line updates (`/update`), inline images (`image_base64` / `image_path`), a resizable pinned image slot (`POST /api/v1/image`), 5 preset font sizes (`small`, `medium`, `large`, `xlarge`, `huge` + custom sizes), and OS system fonts (`font_family` / `font_path`, `GET /api/v1/fonts`).
+
+---
+
+## 13. Object / Foliage Brush Mode
+
+Open from **Build -> Object Brush...** or add the dockable **Object Brush** button to any toolbar via **Toolbar Buttons**.
+
+- **Brush Palette:** Drag and drop any copy-permitted inventory Objects or Folders into the palette list, tune per-item **Wt + / Wt -** relative spawn weights, or remove/clear items.
+- **Painting & Hotkeys:** Toggle **Brush Mode: ON** and click or drag across your ground/surface inside the live projected circle. Resize the brush with **`[` / `]`** or **`Shift+Scroll`**, hold **`Alt`** to orbit/move your camera cleanly, and press **`Esc`** to exit Brush Mode.
+- **Scatter & Placement Controls:** Configure **Brush Size (m)**, **Objects / Click** density, **Min Spacing (m)** (prevents trunk stacking), **Placement Order** (*Random (Weighted)*, *Balanced Shuffle*, *Sequential*), **Random rotation (0 - 360 deg)**, **Scale Jitter (%)**, **Ground Sink (m)**, **Paint onto mesh / prims (not terrain only)** (unchecked paints terrain-only; checked includes prims/mesh surfaces too), and **Align upright axis to ground slope**.
+- **Safety & Undo:** **Parcel LI Safety Reserve** automatically stops painting once free parcel Land Impact drops to your buffer, **Stop Queue** cancels pending placements, and **Undo Last Stroke** (`Ctrl+Z`) de-rezzes everything placed in the most recent stroke.
