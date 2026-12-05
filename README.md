@@ -52,6 +52,15 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` binarie
 <table>
   <tr>
     <td colspan="2" align="center">
+      <a href="docs/assets/preview-object-brush.png">
+        <img src="docs/assets/preview-object-brush.png" alt="Object Brush Mode Showcase" width="100%">
+      </a>
+      <br>
+      <sub><b>Object Brush Mode</b> — Paint copyable objects or entire inventory folders onto terrain or mesh/prims inside a live ground ring with weighted palettes, min spacing, random yaw &amp; scale jitter, Land Impact reserve guard, and one-click <i>Undo Last Stroke</i>.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
       <a href="docs/assets/preview-external-overlay.png">
         <img src="docs/assets/preview-external-overlay.png" alt="External API Overlay and Physical Night Sky Showcase" width="100%">
       </a>
