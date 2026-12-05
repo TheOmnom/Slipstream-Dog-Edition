@@ -23,60 +23,60 @@ inline constexpr uintptr_t RVA_FS_READ_MODE                  = 0x4880DC0;
 inline constexpr uintptr_t RVA_ASSET_CB_VTABLE               = 0x47EC7D8;
 
 // Core LLControlGroup / LLControlVariable / allocator helpers
-inline constexpr uintptr_t RVA_CTRL_GET_BOOL                 = 0x3A6A660;
-inline constexpr uintptr_t RVA_CTRL_GET_U32                  = 0x3A6AAA0;
-inline constexpr uintptr_t RVA_CTRL_GET_F32                  = 0x3A6AE90;
-inline constexpr uintptr_t RVA_CTRL_SET_BOOL                 = 0x3A6CEA0;
-inline constexpr uintptr_t RVA_CTRL_SET_F32                  = 0x3A6D2B0;
-inline constexpr uintptr_t RVA_CTRL_SET_U32                  = 0x3A6D660;
-inline constexpr uintptr_t RVA_CTRL_VAR_SET_VALUE            = 0x3A673A0; // detour (15 bytes)
-inline constexpr uintptr_t RVA_LLSD_AS_STRING                = 0x3B35F10;
-inline constexpr uintptr_t RVA_VIEWER_NEW                    = 0x459E840;
-inline constexpr uintptr_t RVA_VIEWER_DELETE_SIZED           = 0x459E898;
+inline constexpr uintptr_t RVA_CTRL_GET_BOOL                 = 0x3A6A760;
+inline constexpr uintptr_t RVA_CTRL_GET_U32                  = 0x3A6ABA0;
+inline constexpr uintptr_t RVA_CTRL_GET_F32                  = 0x3A6AF90;
+inline constexpr uintptr_t RVA_CTRL_SET_BOOL                 = 0x3A6CFA0;
+inline constexpr uintptr_t RVA_CTRL_SET_F32                  = 0x3A6D3B0;
+inline constexpr uintptr_t RVA_CTRL_SET_U32                  = 0x3A6D760;
+inline constexpr uintptr_t RVA_CTRL_VAR_SET_VALUE            = 0x3A674A0; // detour (15 bytes)
+inline constexpr uintptr_t RVA_LLSD_AS_STRING                = 0x3B36010;
+inline constexpr uintptr_t RVA_VIEWER_NEW                    = 0x459E940;
+inline constexpr uintptr_t RVA_VIEWER_DELETE_SIZED           = 0x459E998;
 
 // Chat translator
-inline constexpr uintptr_t RVA_CHAT_HISTORY_APPEND           = 0x0D424E0; // detour (12 bytes)
-inline constexpr uintptr_t RVA_ON_IM_MENU_ACTION             = 0x11F3460; // detour (13 bytes)
-inline constexpr uintptr_t RVA_PROCESS_STYLE_UPDATE          = 0x11FC870;
-inline constexpr uintptr_t RVA_IM_SESSION_SEND_MSG           = 0x1203090; // detour (13 bytes)
-inline constexpr uintptr_t RVA_NEARBY_CHAT_SEND              = 0x1A91740; // detour (15 bytes)
+inline constexpr uintptr_t RVA_CHAT_HISTORY_APPEND           = 0x0D425E0; // detour (12 bytes)
+inline constexpr uintptr_t RVA_ON_IM_MENU_ACTION             = 0x11F3560; // detour (13 bytes)
+inline constexpr uintptr_t RVA_PROCESS_STYLE_UPDATE          = 0x11FC970;
+inline constexpr uintptr_t RVA_IM_SESSION_SEND_MSG           = 0x1203190; // detour (13 bytes)
+inline constexpr uintptr_t RVA_NEARBY_CHAT_SEND              = 0x1A91840; // detour (15 bytes)
 
 // Unread friend IM pulsing glow
 inline constexpr uintptr_t RVA_IM_MODEL_GET_INSTANCE         = 0x00677C0;
-inline constexpr uintptr_t RVA_FIND_IM_SESSION               = 0x161FC20;
-inline constexpr uintptr_t RVA_SEND_NO_UNREAD_MESSAGES       = 0x1635D40;
-inline constexpr uintptr_t RVA_GET_BUDDY_INFO                = 0x0D30CC0;
-inline constexpr uintptr_t RVA_IM_CONTAINER_FIND_INST        = 0x12175C0;
-inline constexpr uintptr_t RVA_FIND_CONVERSATION             = 0x11F4190;
-inline constexpr uintptr_t RVA_IS_CONV_VISIBLE               = 0x12174A0;
-inline constexpr uintptr_t RVA_CONV_SESSION_DRAW             = 0x0E096E0; // detour (13 bytes)
-inline constexpr uintptr_t RVA_LLBUTTON_DRAW                 = 0x36D6D00; // detour (19 bytes)
-inline constexpr uintptr_t RVA_FLOATER_IS_VISIBLE            = 0x3805530;
-inline constexpr uintptr_t RVA_FLOATER_ON_RETAINED_DIRTY     = 0x3800FB0;
-inline constexpr uintptr_t RVA_GL_RECT_2D_COLOR              = 0x36AEC70;
+inline constexpr uintptr_t RVA_FIND_IM_SESSION               = 0x161FD20;
+inline constexpr uintptr_t RVA_SEND_NO_UNREAD_MESSAGES       = 0x1635E40;
+inline constexpr uintptr_t RVA_GET_BUDDY_INFO                = 0x0D30DC0;
+inline constexpr uintptr_t RVA_IM_CONTAINER_FIND_INST        = 0x12176C0;
+inline constexpr uintptr_t RVA_FIND_CONVERSATION             = 0x11F4290;
+inline constexpr uintptr_t RVA_IS_CONV_VISIBLE               = 0x12175A0;
+inline constexpr uintptr_t RVA_CONV_SESSION_DRAW             = 0x0E097E0; // detour (13 bytes)
+inline constexpr uintptr_t RVA_LLBUTTON_DRAW                 = 0x36D6E00; // detour (19 bytes)
+inline constexpr uintptr_t RVA_FLOATER_IS_VISIBLE            = 0x3805630;
+inline constexpr uintptr_t RVA_FLOATER_ON_RETAINED_DIRTY     = 0x38010B0;
+inline constexpr uintptr_t RVA_GL_RECT_2D_COLOR              = 0x36AED70;
 
 // Folder exporter
-inline constexpr uintptr_t RVA_AGENT_GET_REGION              = 0x0AECC50;
-inline constexpr uintptr_t RVA_CHECK_PERMISSIONS_SET         = 0x21F9900;
-inline constexpr uintptr_t RVA_GET_INV_ITEM_ASSET            = 0x356F5B0;
-inline constexpr uintptr_t RVA_FS_CTOR                       = 0x39D53D0;
-inline constexpr uintptr_t RVA_FS_DTOR                       = 0x39D6040;
-inline constexpr uintptr_t RVA_FS_READ                       = 0x39D6B40;
-inline constexpr uintptr_t RVA_FS_GET_SIZE                   = 0x39D6E30;
+inline constexpr uintptr_t RVA_AGENT_GET_REGION              = 0x0AECD50;
+inline constexpr uintptr_t RVA_CHECK_PERMISSIONS_SET         = 0x21F9A00;
+inline constexpr uintptr_t RVA_GET_INV_ITEM_ASSET            = 0x356F6B0;
+inline constexpr uintptr_t RVA_FS_CTOR                       = 0x39D54D0;
+inline constexpr uintptr_t RVA_FS_DTOR                       = 0x39D6140;
+inline constexpr uintptr_t RVA_FS_READ                       = 0x39D6C40;
+inline constexpr uintptr_t RVA_FS_GET_SIZE                   = 0x39D6F30;
 
 // Inventory organizer
-inline constexpr uintptr_t RVA_INV_CREATE_NEW_CATEGORY       = 0x1747A70;
+inline constexpr uintptr_t RVA_INV_CREATE_NEW_CATEGORY       = 0x1747B70;
 
 // Mesh uploader LOD auto-fill
-inline constexpr uintptr_t RVA_SET_CTRL_LOAD_FROM_FILE       = 0x12D1250;
-inline constexpr uintptr_t RVA_MODEL_PREVIEW_LOAD            = 0x1A28870; // detour (19 bytes)
-inline constexpr uintptr_t RVA_MODEL_PREVIEW_LOOKUP_LOD      = 0x1A3C440; // detour (19 bytes)
+inline constexpr uintptr_t RVA_SET_CTRL_LOAD_FROM_FILE       = 0x12D1350;
+inline constexpr uintptr_t RVA_MODEL_PREVIEW_LOAD            = 0x1A28970; // detour (19 bytes)
+inline constexpr uintptr_t RVA_MODEL_PREVIEW_LOOKUP_LOD      = 0x1A3C540; // detour (19 bytes)
 
 // Media autoplay split
-inline constexpr uintptr_t RVA_MEDIA_IS_AUTO_PLAYABLE        = 0x222FA90; // detour (19 bytes)
-inline constexpr uintptr_t RVA_PARCEL_OPTIONALLY_START_MUSIC = 0x238C080; // detour (19 bytes)
+inline constexpr uintptr_t RVA_MEDIA_IS_AUTO_PLAYABLE        = 0x222FB90; // detour (19 bytes)
+inline constexpr uintptr_t RVA_PARCEL_OPTIONALLY_START_MUSIC = 0x238C180; // detour (19 bytes)
 
 // Selection beam privacy fix
-inline constexpr uintptr_t RVA_HUD_SEND_EFFECTS              = 0x15E6C60; // detour (19 bytes)
+inline constexpr uintptr_t RVA_HUD_SEND_EFFECTS              = 0x15E6D60; // detour (19 bytes)
 
 } // namespace slip_rvas

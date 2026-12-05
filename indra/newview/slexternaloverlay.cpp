@@ -1741,11 +1741,15 @@ namespace SLExternalOverlayAPI
         }
         if (apply_vis)
         {
+            SLFloaterExternalOverlay* existing = LLFloaterReg::findTypedInstance<SLFloaterExternalOverlay>("external_overlay");
             if (vis_val)
             {
-                LLFloaterReg::showInstance("external_overlay");
+                if (!existing || !existing->getVisible())
+                {
+                    LLFloaterReg::showInstance("external_overlay", LLSD(), false);
+                }
             }
-            else
+            else if (existing && existing->getVisible())
             {
                 LLFloaterReg::hideInstance("external_overlay");
             }
@@ -1819,7 +1823,11 @@ bool SLFloaterExternalOverlay::postBuild()
         mOutputEditor->setReadOnly(true);
         mOutputEditor->setWordWrap(true);
         mOutputEditor->setParseURLs(false);
+        mOutputEditor->setTabStop(false);
     }
+
+    setAutoFocus(false);
+    setIsChrome(true);
 
     mOpacity = gSavedSettings.getControl("SlipstreamExternalOverlayOpacity")
              ? llclamp(gSavedSettings.getF32("SlipstreamExternalOverlayOpacity"), 0.0f, 1.0f)
@@ -1831,15 +1839,18 @@ bool SLFloaterExternalOverlay::postBuild()
     if (mOpacitySlider)
     {
         mOpacitySlider->setValue(mOpacity, false);
+        mOpacitySlider->setTabStop(false);
         mOpacitySlider->setCommitCallback([this](LLUICtrl*, const LLSD&) { onOpacitySliderChanged(); });
     }
     if (mClickThroughCheck)
     {
         mClickThroughCheck->setValue(mClickThrough);
+        mClickThroughCheck->setTabStop(false);
         mClickThroughCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { onClickThroughToggled(); });
     }
     if (mClearBtn)
     {
+        mClearBtn->setTabStop(false);
         mClearBtn->setCommitCallback([this](LLUICtrl*, const LLSD&) { onClearClicked(); });
     }
 

@@ -15,6 +15,7 @@
  save_rect="true"
  save_visibility="true"
  background_visible="false"
+ chrome="true"
  can_resize="true"
  can_minimize="true"
  can_close="true"
