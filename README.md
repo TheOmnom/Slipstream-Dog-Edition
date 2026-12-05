@@ -13,7 +13,7 @@
 
 My personal fork of [Slipstream Viewer](https://git.slipstreamviewer.org/sky_line/Slipstream), the GPU-driven Vulkan Second Life viewer.
 
-I didn't set out to maintain a viewer fork. I just kept fixing little things that bugged me in-world — Bluetooth headphones dropping into muddy phone-call mode, parcel music not auto-playing unless MOAP spam also auto-played on every shop sign, my selection beam leaking to other avatars even when turned off, Firestorm logs and `#AO` sets needing a clean path over, night-sky stars getting smeared away by upscalers, mesh LODs failing to auto-fill, 15 years of unorganized inventory folders — until every Jetstream update turned into a half-hour chore of re-applying patches and editing XML files by hand.
+I didn't set out to maintain a viewer fork. I just kept fixing little things that bugged me in-world — Bluetooth headphones dropping into muddy phone-call mode, parcel music not auto-playing unless MOAP spam also auto-played on every shop sign, my selection beam leaking to other avatars even when turned off, Firestorm logs and `#AO` sets needing a clean path over, night-sky stars getting smeared away by upscalers, mesh LODs failing to auto-fill, 15 years of unorganized inventory folders, dragging trees and rocks out of inventory one by one instead of painting them with a brush — until every Jetstream update turned into a half-hour chore of re-applying patches and editing XML files by hand.
 
 So here it is all in one place, packaged on the **Releases** page and wired up so updating to a new Jetstream build takes about fifteen seconds, with in-viewer update notifications when a new Dog Edition build ships.
 
