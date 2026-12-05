@@ -141,6 +141,7 @@ Included in this package:
       * [N-O] Fishing Spy (Auto-Fish) & Offline Inventory Sorter (tools\\inventory-sorter\\)
       * External API Overlay window (resizable, opacity/click-through, localhost HTTP/JSON/image API — see OVERLAY_API.md)
       * Object / Foliage Brush Mode (Build -> Object Brush...) for painting copyable objects or folders onto terrain or mesh/prims
+      * Guided Graphics Setup & Firestorm Video Migration (Preferences -> Graphics -> Graphics Setup / Firestorm Import...)
 
 Enabling NVIDIA DLSS (Super Resolution / Ray Reconstruction / Frame Generation):
   NVIDIA's SDK license does not allow redistributing nvngx_dlss*.dll inside
@@ -325,7 +326,7 @@ def stage_overlay(overlay_dir: Path, shim_dll: Path, version: str) -> None:
     shutil.copy2(REPO_ROOT / "docs" / "OVERLAY_API.md", overlay_dir / "OVERLAY_API.md")
     xui_en_dst = overlay_dir / "indra" / "newview" / "skins" / "default" / "xui" / "en"
     xui_en_dst.mkdir(parents=True, exist_ok=True)
-    for xui_name in ("floater_external_overlay.xml", "floater_object_brush.xml", "floater_fs_ao.xml", "floater_sl_viewer_import.xml"):
+    for xui_name in ("floater_external_overlay.xml", "floater_object_brush.xml", "floater_graphics_advisor.xml", "floater_fs_ao.xml", "floater_sl_viewer_import.xml"):
         shutil.copy2(
             REPO_ROOT / "indra" / "newview" / "skins" / "default" / "xui" / "en" / xui_name,
             xui_en_dst / xui_name,
@@ -431,12 +432,10 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### What's Changed in `{tag}`
 
-- **Object Brush Mode (`Build -> Object Brush...` or the dockable Object Brush toolbar button):** Lets you paint copyable objects or whole inventory folders directly into the world like a foliage/scatter brush instead of dragging and placing things one by one — great for forests, grass, rocks, clutter, or landscaping. Drag any copyable objects or folders into the Brush Palette, turn Brush Mode on, and click or drag across the ground to scatter them inside a live preview circle (resize on the fly with `[` / `]` or `Shift+Scroll`, hold `Alt` to move the camera). Includes per-item spawn weights, placement order (weighted random, balanced shuffle, or sequential), objects-per-click density, minimum spacing so trunks don't stack on top of each other, random rotation, scale jitter, ground sink, optional slope alignment, a toggle for terrain-only vs. painting onto mesh/prims too, a parcel Land Impact safety reserve so you don't accidentally max out your land, and one-click **Undo Last Stroke** (`Ctrl+Z`) / **Stop Queue**.
-- **External API Overlay fonts:** Added 5 built-in font size presets (`small`, `medium`, `large`, `xlarge`, `huge`) plus support for picking custom sizes and installed OS system fonts via the localhost API (see `docs/OVERLAY_API.md`).
-- **Chat / IM Translator expanded to 137 languages:** Expanded the alphabetical language list to 137 languages, including Mohawk.
-- **Graphics & GPU fixes:** Reverted the experimental shader edits back to clean upstream `1.7.0.34` to get rid of bright-surface ghosting trails and blocky shadows when zooming out, and fixed GPU VRAM rounding so 16 GB cards properly detect as top-tier instead of falling just short.
+- **Graphics Setup & Firestorm Video Migration (`Preferences -> Graphics -> Graphics Setup / Firestorm Import...`):** Added a guided one-click graphics setup window (plus a gentle one-time prompt on first run) to make moving over from Firestorm a lot easier. It detects your graphics card and VRAM tier, finds your Firestorm video settings automatically (or lets you browse to a custom folder), and lets you either **copy your Firestorm settings while applying safe GPU/VRAM limits** (for example, capping textures to `1024 px` with Adaptive compression and keeping heavy ray tracing off on 6 GB laptops like a mobile RTX 3060 so avatars don't blur your textures in crowds), pick a **fresh recommended setup for your GPU** (*Crowded Clubs*, *Balanced*, or *High Visuals*), or copy Firestorm settings as-is. Shows a plain-English preview of every change before you apply and includes one-click **Undo Last Apply**.
+- **Fixed friend online/offline notifications ignoring the off toggle:** Unchecking **When my friends log in or out** in Preferences now actually stops friend login/logout alerts from still showing up in Nearby Chat, open IMs, or playing the online/offline sound when **In Nearby Chat** had been left enabled (or imported from Firestorm) and greyed out underneath.
 
-**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.6...{tag}
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.7...{tag}
 """
 
 
@@ -513,7 +512,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.7", help="Release tag name (e.g. v1.7.0.34-dog.7)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.8", help="Release tag name (e.g. v1.7.0.34-dog.8)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)

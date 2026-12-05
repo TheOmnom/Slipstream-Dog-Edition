@@ -1838,6 +1838,23 @@ Restart [APP_NAME] when convenient.
   </notification>
 
   <notification
+   name="SlipstreamGraphicsAdvisorOffer"
+   type="notify">
+Graphics Setup ([GPU], [VRAM]): [DETAIL]
+    <tag>confirm</tag>
+    <form name="form">
+      <button
+       index="0"
+       name="OpenGraphicsSetup"
+       text="Open Graphics Setup"/>
+      <button
+       index="1"
+       name="NotNow"
+       text="Not Now"/>
+    </form>
+  </notification>
+
+  <notification
    icon="alertmodal.tga"
    name="ViewerImportConfirmUndo"
    type="alertmodal">

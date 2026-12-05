@@ -79,6 +79,8 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         r"skins\default\xui\en\floater_sl_viewer_import.xml",
         r"skins\default\xui\en\floater_external_overlay.xml",
         r"skins\default\xui\en\floater_object_brush.xml",
+        r"skins\default\xui\en\floater_graphics_advisor.xml",
+        r"skins\default\xui\en\panel_preferences_graphics1.xml",
         r"app_settings\settings_per_account.xml",
     ]
 
@@ -129,6 +131,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         "floater_sl_viewer_import.xml",
         "floater_external_overlay.xml",
         "floater_object_brush.xml",
+        "floater_graphics_advisor.xml",
     ):
         src_xui = REPO_ROOT / "indra" / "newview" / "skins" / "default" / "xui" / "en" / xui_name
         dst_xui = install_dir / "skins" / "default" / "xui" / "en" / xui_name
@@ -322,6 +325,28 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         txt,
         flags=re.DOTALL,
     )
+    if 'name="SlipstreamGraphicsAdvisorOffer"' not in txt:
+        anchor = '   name="ViewerImportRestart"\n   type="alertmodal">\n[WHAT]\nRestart [APP_NAME] when convenient.\n    <tag>confirm</tag>\n  </notification>'
+        ins = (
+            '\n\n  <notification\n'
+            '   name="SlipstreamGraphicsAdvisorOffer"\n'
+            '   type="notify">\n'
+            'Graphics Setup ([GPU], [VRAM]): [DETAIL]\n'
+            '    <tag>confirm</tag>\n'
+            '    <form name="form">\n'
+            '      <button\n'
+            '       index="0"\n'
+            '       name="OpenGraphicsSetup"\n'
+            '       text="Open Graphics Setup"/>\n'
+            '      <button\n'
+            '       index="1"\n'
+            '       name="NotNow"\n'
+            '       text="Not Now"/>\n'
+            '    </form>\n'
+            '  </notification>'
+        )
+        if anchor in txt:
+            txt = txt.replace(anchor, anchor + ins, 1)
     if txt != orig_notif:
         p.write_text(txt, encoding="utf-8")
         print("[5b] Updated notifications.xml")
@@ -475,6 +500,32 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         txt = txt[: m.end()] + ins + txt[m.end() :]
         p.write_text(txt, encoding="utf-8")
         print("[8] Updated floater_preferences_graphics_advanced.xml")
+
+    # 8b. panel_preferences_graphics1.xml
+    p = install_dir / r"skins\default\xui\en\panel_preferences_graphics1.xml"
+    txt = p.read_text(encoding="utf-8")
+    if 'name="graphics_advisor_btn"' not in txt:
+        ins = (
+            '\n  <button\n'
+            '    follows="top|left"\n'
+            '    height="24"\n'
+            '    label="Graphics Setup / Firestorm Import..."\n'
+            '    layout="topleft"\n'
+            '    left="10"\n'
+            '    name="graphics_advisor_btn"\n'
+            '    tool_tip="Import Firestorm video settings cleanly and apply recommended GPU/VRAM limits (with preview &amp; Undo)"\n'
+            '    top="406"\n'
+            '    width="285">\n'
+            '    <button.commit_callback\n'
+            '      function="Floater.ToggleOrBringToFront"\n'
+            '      parameter="graphics_advisor" />\n'
+            '  </button>\n'
+        )
+        if "</panel>" not in txt:
+            raise RuntimeError("Closing </panel> not found in panel_preferences_graphics1.xml")
+        txt = txt.replace("</panel>", ins + "\n</panel>", 1)
+        p.write_text(txt, encoding="utf-8")
+        print("[8b] Updated panel_preferences_graphics1.xml")
 
     # 9. menu_inventory.xml
     p = install_dir / r"skins\default\xui\en\menu_inventory.xml"
@@ -668,6 +719,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         ("SlipstreamObjectBrushPaintOnObjects", "Raycast onto mesh/prim surfaces instead of terrain only when painting objects.", "Boolean", "integer", "0"),
         ("SlipstreamObjectBrushAlignToSlope", "Align placed object upright axis to ground or surface normal.", "Boolean", "integer", "0"),
         ("SlipstreamObjectBrushReserveLI", "Safety Land Impact buffer; brush painting stops when parcel free LI drops to or below this value.", "S32", "integer", "10"),
+        ("SlipstreamGraphicsAdvisorOffered", "Tracks whether the one-time Graphics Setup &amp; Firestorm Migration offer prompt has been shown.", "Boolean", "integer", "0"),
     ]
     to_add = []
     for key, comment, typ, vtag, val in custom_defs:

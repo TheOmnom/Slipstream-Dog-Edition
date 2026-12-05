@@ -237,6 +237,7 @@
 #include "sldatausage.h"
 #include "sldiscordpresence.h"
 #include "slexternaloverlay.h"
+#include "slgraphicsadvisor.h"
 #include "slupdatechecker.h"
 #include "slrevocationupdater.h"
 #include "slsettingsmigration.h"
@@ -13170,6 +13171,7 @@ void LLAppViewer::idle()
 
     // Update check (#293): a few seconds after login, then once a day; cheap otherwise.
     SLUpdateChecker::idle();
+    SLGraphicsAdvisor::idle();
     SLExternalOverlayAPI::idle();
 
     // Certificate revocation: CRLSet refresh shortly after startup, then every 6 h.

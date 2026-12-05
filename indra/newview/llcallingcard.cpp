@@ -756,10 +756,15 @@ void LLAvatarTracker::processNotify(LLMessageSystem* msg, bool online)
                 deleteTrackingData();
             }
 
-            // [FIRE-3522] Notify for contact sets with "notify" on (and for chat logging) even if
-            // ChatOnlineNotification is off; LLTipHandler decides whether a toast is shown.
-            static LLCachedControl<bool> online_offline_to_chat(gSavedSettings, "SlipstreamOnlineOfflineToChat");
-            if (chat_notify || online_offline_to_chat || LGGContactSets::getInstance()->notifyForFriend(agent_id))
+            // [FIRE-3522] Notify for contact sets with explicit per-set notification enabled even if
+            // ChatOnlineNotification is off. SlipstreamOnlineOfflineToChat ("In Nearby Chat" /
+            // "Also show it in nearby chat") is gated under ChatOnlineNotification in Preferences,
+            // so it must not fire global notices while ChatOnlineNotification is disabled.
+            static LLCachedControl<bool> contact_sets_toast(gSavedSettings, "FSContactSetsNotificationToast");
+            static LLCachedControl<bool> contact_sets_to_chat(gSavedSettings, "FSContactSetsNotificationNearbyChat");
+            const bool notify_set = LGGContactSets::getInstance()->notifyForFriend(agent_id);
+            const bool set_notify = notify_set && (contact_sets_toast || contact_sets_to_chat);
+            if (chat_notify || set_notify)
             {
                 // Look up the name of this agent for the notification. Whether we were logged in
                 // is taken now: with a cold name cache the lookup can finish after login, and the
@@ -814,10 +819,12 @@ static void on_avatar_name_cache_notify(const LLUUID& agent_id,
     }
 
     // [FIRE-3522] Also log to nearby chat for contact sets with notifications enabled
+    static LLCachedControl<bool> online_toast(gSavedSettings, "ChatOnlineNotification", true);
     static LLCachedControl<bool> online_offline_to_chat(gSavedSettings, "SlipstreamOnlineOfflineToChat");
+    static LLCachedControl<bool> contact_sets_toast(gSavedSettings, "FSContactSetsNotificationToast");
     static LLCachedControl<bool> contact_sets_to_chat(gSavedSettings, "FSContactSetsNotificationNearbyChat");
     const bool notify_set = LGGContactSets::getInstance()->notifyForFriend(agent_id);
-    const bool to_chat = online_offline_to_chat || (contact_sets_to_chat && notify_set);
+    const bool to_chat = (online_toast && online_offline_to_chat) || (contact_sets_to_chat && notify_set);
     notify_params.force_to_chat = to_chat;
     LLNotificationPtr notification = LLNotifications::instance().add(notify_params);
 
@@ -825,8 +832,6 @@ static void on_avatar_name_cache_notify(const LLUUID& agent_id,
     // test) or in nearby chat. Not for the statuses that arrive while logging in, when toasts are
     // held back, not in DND, and not for a friend whose chat is muted (a voice-only mute leaves
     // the sound alone, as it does their IMs).
-    static LLCachedControl<bool> online_toast(gSavedSettings, "ChatOnlineNotification", true);
-    static LLCachedControl<bool> contact_sets_toast(gSavedSettings, "FSContactSetsNotificationToast");
     if ((to_chat || online_toast || (contact_sets_toast && notify_set))
         && logged_in && !gAgent.isDoNotDisturb()
         && !LLMuteList::getInstance()->isMuted(agent_id, LLMute::flagTextChat))

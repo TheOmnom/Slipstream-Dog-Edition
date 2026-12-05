@@ -46,6 +46,7 @@
 
 #include "slchatbar.h"
 #include "slexternaloverlay.h"
+#include "slgraphicsadvisor.h"
 #include "slobjectbrush.h"
 #include "slfloatergenerictext.h"
 #include "slfloaterparticleeditor.h"
@@ -319,6 +320,7 @@ public:
             "camera",
             "chatbar",
             "external_overlay",
+            "graphics_advisor",
             "object_brush",
             "region_info",
             "region_tracker",
@@ -456,6 +458,7 @@ void LLViewerFloaterReg::registerFloaters()
     LLFloaterReg::add("event", "floater_event.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<LLFloaterEvent>);
     LLFloaterReg::add("experiences", "floater_experiences.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<LLFloaterExperiences>);
     LLFloaterReg::add("external_overlay", "floater_external_overlay.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterExternalOverlay>);
+    LLFloaterReg::add("graphics_advisor", "floater_graphics_advisor.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterGraphicsAdvisor>);
     LLFloaterReg::add("object_brush", "floater_object_brush.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<SLFloaterObjectBrush>);
     LLFloaterReg::add("fs_teleporthistory", "floater_fs_teleporthistory.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FSFloaterTeleportHistory>);
     // <GMDX> CombatFX (ported from GunMetal-DX, LGPL 2.1, v0.3.0 cf5f1f4)

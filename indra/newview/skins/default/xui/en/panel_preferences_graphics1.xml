@@ -539,4 +539,19 @@
       parameter="advanced" />
   </button>
 
+  <button
+    follows="top|left"
+    height="24"
+    label="Graphics Setup / Firestorm Import..."
+    layout="topleft"
+    left="10"
+    name="graphics_advisor_btn"
+    tool_tip="Import Firestorm video settings cleanly and apply recommended GPU/VRAM limits (with preview &amp; Undo)"
+    top="406"
+    width="285">
+    <button.commit_callback
+      function="Floater.ToggleOrBringToFront"
+      parameter="graphics_advisor" />
+  </button>
+
 </panel>

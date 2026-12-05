@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<floater
+ positioning="cascading"
+ save_rect="true"
+ can_resize="true"
+ height="568"
+ min_height="490"
+ min_width="580"
+ width="648"
+ layout="topleft"
+ name="graphics_advisor"
+ title="Graphics Setup &amp; Firestorm Migration"
+ single_instance="true"
+ reuse_instance="true">
+
+  <!-- Hardware & VRAM Tier Summary -->
+  <view_border
+   bevel_style="none"
+   follows="left|top|right"
+   height="66"
+   layout="topleft"
+   left="12"
+   name="gpu_box_border"
+   top="22"
+   width="624" />
+  <text
+   follows="left|top|right"
+   font.style="BOLD"
+   height="18"
+   layout="topleft"
+   left="20"
+   name="gpu_summary_text"
+   top="29"
+   width="608">
+    Detected: Checking graphics hardware...
+  </text>
+  <text
+   follows="left|top|right"
+   height="34"
+   layout="topleft"
+   left="20"
+   name="gpu_advice_text"
+   text_color="LtGray_50"
+   top="49"
+   word_wrap="true"
+   width="608">
+    Inspecting VRAM and ray-tracing capabilities...
+  </text>
+
+  <!-- Firestorm Source Detection Row -->
+  <text
+   follows="left|top|right"
+   height="18"
+   layout="topleft"
+   left="12"
+   name="firestorm_status_text"
+   top="98"
+   width="532">
+    Checking for Firestorm settings...
+  </text>
+  <button
+   follows="right|top"
+   height="22"
+   label="Browse..."
+   layout="topleft"
+   left="550"
+   name="browse_fs_btn"
+   tool_tip="Choose a Firestorm data folder or backup containing user_settings/settings.xml"
+   top="94"
+   width="86" />
+
+  <!-- Setup Mode Selection + Priority Preset -->
+  <text
+   follows="left|top"
+   font.style="BOLD"
+   height="16"
+   layout="topleft"
+   left="12"
+   name="mode_header_text"
+   top="124"
+   width="360">
+    Choose Setup Mode:
+  </text>
+  <radio_group
+   draw_border="false"
+   follows="left|top|right"
+   height="66"
+   layout="topleft"
+   left="12"
+   name="mode_radio"
+   top="143"
+   width="624">
+    <radio_item
+     height="18"
+     label="Copy Firestorm settings + Tune for my GPU (Recommended)"
+     layout="topleft"
+     left="0"
+     name="mode_fs_tuned"
+     tool_tip="Imports your familiar Firestorm settings and automatically caps heavy VRAM options for your graphics card"
+     top="0"
+     value="0"
+     width="610" />
+    <radio_item
+     height="18"
+     label="Recommended for my GPU only (Fresh Slipstream setup)"
+     layout="topleft"
+     left="0"
+     name="mode_recommended"
+     tool_tip="Uses clean Slipstream Vulkan settings tuned for your GPU &amp; VRAM tier"
+     top="22"
+     value="1"
+     width="610" />
+    <radio_item
+     height="18"
+     label="Copy Firestorm settings as-is (No GPU guardrails)"
+     layout="topleft"
+     left="0"
+     name="mode_fs_raw"
+     tool_tip="Copies Firestorm video settings directly without applying VRAM caps"
+     top="44"
+     value="2"
+     width="610" />
+  </radio_group>
+
+  <text
+   follows="left|top"
+   height="18"
+   layout="topleft"
+   left="12"
+   name="style_label"
+   top="216"
+   width="80">
+    Prioritize:
+  </text>
+  <combo_box
+   follows="left|top"
+   height="22"
+   layout="topleft"
+   left="94"
+   name="style_combo"
+   tool_tip="Adjust how strongly the tuned preset favors crowd smoothness vs. eye candy"
+   top="213"
+   width="250">
+    <combo_box.item label="Crowded Clubs (Smooth FPS)" name="0" value="0" />
+    <combo_box.item label="Balanced (Recommended)" name="1" value="1" />
+    <combo_box.item label="High Visuals" name="2" value="2" />
+  </combo_box>
+
+  <!-- Plain-English Preview Table -->
+  <text
+   follows="left|top"
+   font.style="BOLD"
+   height="16"
+   layout="topleft"
+   left="12"
+   name="preview_header_text"
+   top="244"
+   width="360">
+    What Will Change:
+  </text>
+  <scroll_list
+   draw_heading="true"
+   follows="all"
+   height="226"
+   layout="topleft"
+   left="12"
+   multi_select="false"
+   name="preview_list"
+   top="264"
+   width="624">
+    <scroll_list.columns
+     label="Setting"
+     name="setting"
+     width="165" />
+    <scroll_list.columns
+     label="Change"
+     name="change"
+     width="185" />
+    <scroll_list.columns
+     label="Why"
+     name="why"
+     relative_width="1" />
+  </scroll_list>
+
+  <!-- Footer Status & Action Buttons -->
+  <text
+   follows="left|bottom|right"
+   font="SansSerifSmall"
+   height="20"
+   layout="topleft"
+   left="12"
+   name="status_text"
+   text_color="EmphasisColor"
+   top="498"
+   width="624">
+    Nothing is changed until you click Apply Settings.
+  </text>
+  <button
+   follows="left|bottom"
+   height="26"
+   label="Apply Settings"
+   layout="topleft"
+   left="12"
+   name="apply_btn"
+   top="524"
+   width="160" />
+  <button
+   follows="left|bottom"
+   height="26"
+   label="Undo Last Apply"
+   layout="topleft"
+   left="182"
+   name="undo_btn"
+   tool_tip="Restore your graphics settings to what they were before the last Apply"
+   top="524"
+   width="150" />
+  <button
+   follows="right|bottom"
+   height="26"
+   label="Close"
+   layout="topleft"
+   left="546"
+   name="close_btn"
+   top="524"
+   width="90" />
+
+</floater>

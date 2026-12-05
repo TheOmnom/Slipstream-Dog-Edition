@@ -39621,5 +39621,16 @@ newui:upload</string></map>
       <key>Value</key>
       <integer>10</integer>
     </map>
+    <key>SlipstreamGraphicsAdvisorOffered</key>
+    <map>
+      <key>Comment</key>
+      <string>Tracks whether the one-time Graphics Setup &amp; Firestorm Migration offer prompt has been shown.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
 </map>
 </llsd>

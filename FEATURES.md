@@ -131,3 +131,16 @@ Open from **Build -> Object Brush...** or add the dockable **Object Brush** butt
 - **Painting & Hotkeys:** Toggle **Brush Mode: ON** and click or drag across your ground/surface inside the live projected circle. Resize the brush with **`[` / `]`** or **`Shift+Scroll`**, hold **`Alt`** to orbit/move your camera cleanly, and press **`Esc`** to exit Brush Mode.
 - **Scatter & Placement Controls:** Configure **Brush Size (m)**, **Objects / Click** density, **Min Spacing (m)** (prevents trunk stacking), **Placement Order** (*Random (Weighted)*, *Balanced Shuffle*, *Sequential*), **Random rotation (0 - 360 deg)**, **Scale Jitter (%)**, **Ground Sink (m)**, **Paint onto mesh / prims (not terrain only)** (unchecked paints terrain-only; checked includes prims/mesh surfaces too), and **Align upright axis to ground slope**.
 - **Safety & Undo:** **Parcel LI Safety Reserve** automatically stops painting once free parcel Land Impact drops to your buffer, **Stop Queue** cancels pending placements, and **Undo Last Stroke** (`Ctrl+Z`) de-rezzes everything placed in the most recent stroke.
+
+---
+
+## 14. Graphics Setup & Firestorm Video Migration
+
+Open from **Preferences -> Graphics -> Graphics Setup / Firestorm Import...** (also offered once gently on first run).
+
+- **Hardware & VRAM Detection:** Shows your detected GPU, rounded VRAM tier (`<=4 GB`, `6 GB`, `8 GB`, `12 GB`, `16+ GB`), laptop/mobile hints, ray-tracing capability, and whether DLSS DLLs are installed.
+- **Three Setup Modes:**
+  - **Copy Firestorm settings + Tune for my GPU (Recommended):** Reads Firestorm's `user_settings/settings.xml` (auto-detected or chosen via **Browse...**) and applies safe Vulkan/VRAM guardrails (such as `1024 px` texture caps and Adaptive compression on `6 GB` cards like a mobile RTX 3060) alongside a **Prioritize** choice (*Crowded Clubs*, *Balanced*, *High Visuals*).
+  - **Recommended for my GPU only:** Fresh Slipstream Vulkan settings tuned for your GPU tier.
+  - **Copy Firestorm settings as-is:** Imports mapped Firestorm video settings without GPU clamping.
+- **Plain-English Preview & Undo:** Lists every **Setting**, **Change** (`old -> new`), and **Why** before you click **Apply**, and saves a disk snapshot (`user_settings/graphics_advisor_backup.xml`) so **Undo Last Apply** restores your previous setup cleanly anytime.
