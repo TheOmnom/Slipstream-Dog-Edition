@@ -40,6 +40,7 @@
 #include "llmarketplacefunctions.h"
 #include "llselectmgr.h"
 #include "lltoolbrush.h"
+#include "slobjectbrush.h"
 #include "lltoolcomp.h"
 #include "lltooldraganddrop.h"
 #include "lltoolface.h"
@@ -70,7 +71,7 @@ LLToolset*      gCameraToolset      = NULL;
 //LLToolset*        gLandToolset        = NULL;
 LLToolset*      gMouselookToolset   = NULL;
 LLToolset*      gFaceEditToolset    = NULL;
-LLToolset*      gPoserToolset    = nullptr;
+LLToolset*      gPoserToolset       = nullptr;
 
 /////////////////////////////////////////////////////
 // LLToolMgr
@@ -121,6 +122,7 @@ void LLToolMgr::initTools()
     gBasicToolset->addTool( LLToolCompTranslate::getInstance() );
     gBasicToolset->addTool( LLToolCompCreate::getInstance() );
     gBasicToolset->addTool( LLToolBrushLand::getInstance() );
+    gBasicToolset->addTool( SLToolObjectBrush::getInstance() );
     gMouselookToolset->addTool( LLToolCompGun::getInstance() );
     gBasicToolset->addTool( LLToolCompInspect::getInstance() );
     gFaceEditToolset->addTool( LLToolCamera::getInstance() );

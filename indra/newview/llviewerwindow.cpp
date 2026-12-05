@@ -107,6 +107,7 @@
 
 // newview includes
 #include "slposeik.h"
+#include "slobjectbrush.h"
 #include "slcameramode.h"
 #include "slvideostudio.h"
 #include "slmmbnav.h"
@@ -5030,9 +5031,14 @@ void LLViewerWindow::updateLayout()
         // With the null, inspect, or drag and drop tool, don't muck
         // with visibility.
 
+        bool brush_active = SLToolObjectBrush::instanceExists() &&
+            (tool == SLToolObjectBrush::getInstance() ||
+             LLToolMgr::getInstance()->getBaseTool() == SLToolObjectBrush::getInstance());
+
         if (gFloaterTools->isMinimized()
             ||  (tool != LLToolPie::getInstance()                       // not default tool
                 && tool != LLToolCompGun::getInstance()                 // not coming out of mouselook
+                && !brush_active                                        // keep Build Tools hidden in Object Brush Mode
                 && !suppress_toolbox                                    // not override in third person
                 && LLToolMgr::getInstance()->getCurrentToolset()->isShowFloaterTools()
                 && (!captor || dynamic_cast<LLView*>(captor) != NULL)))                     // not dragging

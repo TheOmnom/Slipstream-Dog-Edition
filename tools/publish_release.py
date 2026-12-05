@@ -324,7 +324,7 @@ def stage_overlay(overlay_dir: Path, shim_dll: Path, version: str) -> None:
     shutil.copy2(REPO_ROOT / "docs" / "OVERLAY_API.md", overlay_dir / "OVERLAY_API.md")
     xui_en_dst = overlay_dir / "indra" / "newview" / "skins" / "default" / "xui" / "en"
     xui_en_dst.mkdir(parents=True, exist_ok=True)
-    for xui_name in ("floater_external_overlay.xml", "floater_fs_ao.xml", "floater_sl_viewer_import.xml"):
+    for xui_name in ("floater_external_overlay.xml", "floater_object_brush.xml", "floater_fs_ao.xml", "floater_sl_viewer_import.xml"):
         shutil.copy2(
             REPO_ROOT / "indra" / "newview" / "skins" / "default" / "xui" / "en" / xui_name,
             xui_en_dst / xui_name,

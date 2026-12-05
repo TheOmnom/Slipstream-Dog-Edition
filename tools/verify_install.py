@@ -122,13 +122,14 @@ def verify_install(install_dir: Path, appdata_dir: Path) -> int:
 
     # 5. All XML files + icons + branding + bundled Inventory Sorter
     checks = [
-        (r"app_settings\commands.xml", ["fishing_spy", "FishingSpyEnabled", "external_overlay"]),
-        (r"app_settings\settings.xml", ["FishingSpyEnabled", "GeminiTranslateEnabled", "SlipstreamMaxDLSS", "SlipstreamAutoPlayMusic", "SlipstreamAutoPlayPrimMedia", "SlipstreamExternalOverlayApiEnabled", "TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json"]),
-        (r"skins\default\textures\textures.xml", ["Command_FishingSpy_Icon", "Command_ExternalOverlay_Icon"]),
-        (r"skins\slipstream\textures\textures.xml", ["Command_FishingSpy_Icon", "Command_ExternalOverlay_Icon"]),
-        (r"skins\default\xui\en\strings.xml", ["Command_FishingSpy_Label", "Command_FishingSpy_Tooltip", "Command_ExternalOverlay_Label", "Command_ExternalOverlay_Tooltip", "<string name=\"APP_NAME\">Slipstream - Dog Edition</string>"]),
+        (r"app_settings\commands.xml", ["fishing_spy", "FishingSpyEnabled", "external_overlay", "object_brush"]),
+        (r"app_settings\settings.xml", ["FishingSpyEnabled", "GeminiTranslateEnabled", "SlipstreamMaxDLSS", "SlipstreamAutoPlayMusic", "SlipstreamAutoPlayPrimMedia", "SlipstreamExternalOverlayApiEnabled", "SlipstreamObjectBrushRadius", "SlipstreamObjectBrushDensity", "TheOmnom/Slipstream-Dog-Edition/main/docs/update-feed.json"]),
+        (r"app_settings\settings_per_account.xml", ["SlipstreamObjectBrushPalette"]),
+        (r"skins\default\textures\textures.xml", ["Command_FishingSpy_Icon", "Command_ExternalOverlay_Icon", "Command_ObjectBrush_Icon"]),
+        (r"skins\slipstream\textures\textures.xml", ["Command_FishingSpy_Icon", "Command_ExternalOverlay_Icon", "Command_ObjectBrush_Icon"]),
+        (r"skins\default\xui\en\strings.xml", ["Command_FishingSpy_Label", "Command_FishingSpy_Tooltip", "Command_ExternalOverlay_Label", "Command_ExternalOverlay_Tooltip", "Command_ObjectBrush_Label", "Command_ObjectBrush_Tooltip", "<string name=\"APP_NAME\">Slipstream - Dog Edition</string>"]),
         (r"skins\default\xui\en\notifications.xml", ["TheOmnom/Slipstream-Dog-Edition/releases"]),
-        (r"skins\default\xui\en\menu_viewer.xml", ["AutoFishSpy", "FishingSpyEnabled", "Check for Dog Edition updates", "External Overlay"]),
+        (r"skins\default\xui\en\menu_viewer.xml", ["AutoFishSpy", "FishingSpyEnabled", "Check for Dog Edition updates", "External Overlay", "Object Brush"]),
         (r"skins\default\xui\en\menu_login.xml", ["Check for Dog Edition updates"]),
         (r"skins\default\xui\en\floater_quick_prefs.xml", ["qp_max_dlss", "qp_fishing_spy"]),
         (r"skins\default\xui\en\floater_preferences_graphics_advanced.xml", ["MaxDlssToggle", "SlipstreamMaxDLSS"]),
@@ -137,6 +138,7 @@ def verify_install(install_dir: Path, appdata_dir: Path) -> int:
         (r"skins\default\xui\en\panel_preferences_sound_general.xml", ["autoplay_music_stream_check", "autoplay_prim_media_check"]),
         (r"skins\default\xui\en\panel_preferences_extras.xml", ["SlipstreamExternalOverlayApiEnabled", "open_external_overlay_btn"]),
         (r"skins\default\xui\en\floater_external_overlay.xml", ["overlay_output", "opacity_slider", "click_through_cb"]),
+        (r"skins\default\xui\en\floater_object_brush.xml", ["palette_list", "radius_slider", "density_slider", "undo_stroke_btn"]),
     ]
     for rel, needles in checks:
         fp = install_dir / rel
@@ -149,6 +151,15 @@ def verify_install(install_dir: Path, appdata_dir: Path) -> int:
 
     if bd_path.exists() and bd.get("AppName") != "Slipstream - Dog Edition":
         print(f"FAIL: build_data.json AppName is {bd.get('AppName')!r}, expected 'Slipstream - Dog Edition'")
+        return 1
+
+    installed_settings_txt = (install_dir / r"app_settings\settings.xml").read_text(encoding="utf-8")
+    if not re.search(
+        r"<key>RenderVKProjStochasticAdaptiveHistory</key>\s*<map>.*?<key>Value</key>\s*<integer>0</integer>",
+        installed_settings_txt,
+        re.DOTALL,
+    ):
+        print("FAIL: RenderVKProjStochasticAdaptiveHistory is not set to 0 in installed app_settings/settings.xml")
         return 1
 
     for req_file in (

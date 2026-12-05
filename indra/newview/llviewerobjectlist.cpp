@@ -73,6 +73,7 @@
 #include "llviewerjointattachment.h"
 #include "llvoavatarself.h"
 #include "lltoolmgr.h"
+#include "slobjectbrush.h"
 #include "lltoolpie.h"
 #include "llkeyboard.h"
 #include "lllocalmesh.h"
@@ -328,6 +329,12 @@ void LLViewerObjectList::processUpdateCore(LLViewerObject* objectp,
         objectp->mCreateSelected = false;
         gViewerWindow->getWindow()->decBusyCount();
         gViewerWindow->setCursor( UI_CURSOR_ARROW );
+    }
+    if (just_created
+        && update_type != OUT_TERSE_IMPROVED
+        && SLToolObjectBrush::instanceExists())
+    {
+        SLToolObjectBrush::getInstance()->onObjectCreated(objectp);
     }
     if (motion_diag) LLCleanIngest::tempMotionDiagAfter(objectp, *motion_diag, update_result);
 }

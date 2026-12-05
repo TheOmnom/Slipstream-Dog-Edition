@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<floater
+ positioning="cascading"
+ save_rect="true"
+ can_resize="false"
+ height="568"
+ width="348"
+ layout="topleft"
+ name="object_brush"
+ title="Object Brush"
+ single_instance="true"
+ reuse_instance="true">
+
+  <!-- Top Brush Toggle + Live Status -->
+  <button
+   follows="left|top"
+   height="24"
+   is_toggle="true"
+   label="Brush Mode: ON"
+   layout="topleft"
+   left="10"
+   name="brush_toggle_btn"
+   tool_tip="Toggle painting mode in world (closing this window also exits Brush Mode)"
+   top="20"
+   width="110" />
+  <text
+   follows="left|top|right"
+   font="SansSerifSmall"
+   height="18"
+   layout="topleft"
+   left_pad="8"
+   name="brush_status_text"
+   text_color="LtGray_50"
+   top="25"
+   width="210">
+    ON | Q:0 | Free LI:-- | Undo:0
+  </text>
+
+  <!-- Inventory Palette -->
+  <text
+   follows="left|top"
+   font.style="BOLD"
+   height="16"
+   layout="topleft"
+   left="10"
+   name="palette_header_text"
+   top="52"
+   width="328">
+    Brush Palette (Drag Copyable Objects or Folders)
+  </text>
+  <scroll_list
+   draw_heading="true"
+   follows="left|top|right"
+   height="122"
+   layout="topleft"
+   left="10"
+   multi_select="false"
+   name="palette_list"
+   tool_tip="Drop copy-permitted inventory Objects or Folders here"
+   top="72"
+   width="328">
+    <scroll_list.columns
+     label="Object Name"
+     name="name"
+     relative_width="1" />
+    <scroll_list.columns
+     label="Wt"
+     name="weight"
+     width="40" />
+  </scroll_list>
+  <button
+   follows="left|top"
+   height="21"
+   label="Wt +"
+   layout="topleft"
+   left="10"
+   name="weight_up_btn"
+   tool_tip="Increase relative spawn weight for selected object"
+   top="198"
+   width="54" />
+  <button
+   follows="left|top"
+   height="21"
+   label="Wt -"
+   layout="topleft"
+   left_pad="6"
+   name="weight_down_btn"
+   tool_tip="Decrease relative spawn weight for selected object"
+   top_delta="0"
+   width="54" />
+  <button
+   follows="left|top"
+   height="21"
+   label="Remove"
+   layout="topleft"
+   left_pad="6"
+   name="remove_item_btn"
+   tool_tip="Remove selected object from brush palette"
+   top_delta="0"
+   width="74" />
+  <button
+   follows="left|top"
+   height="21"
+   label="Clear All"
+   layout="topleft"
+   left_pad="6"
+   name="clear_palette_btn"
+   tool_tip="Empty the brush palette"
+   top_delta="0"
+   width="74" />
+  <text
+   follows="left|top|right"
+   height="28"
+   layout="topleft"
+   left="10"
+   name="palette_feedback_text"
+   text_color="EmphasisColor"
+   top="224"
+   word_wrap="true"
+   width="328">
+    Drag &amp; drop copyable Objects or Folders here.
+  </text>
+
+  <view_border
+   bevel_style="none"
+   follows="left|top|right"
+   height="0"
+   layout="topleft"
+   left="10"
+   name="sep1"
+   top="256"
+   width="328" />
+
+  <!-- Brush Size, Density, Spacing, Order -->
+  <slider
+   can_edit_text="true"
+   control_name="SlipstreamObjectBrushRadius"
+   decimal_digits="1"
+   follows="left|top|right"
+   height="16"
+   increment="0.5"
+   initial_value="6.0"
+   label="Brush Size (m)"
+   label_width="115"
+   layout="topleft"
+   left="10"
+   max_val="30.0"
+   min_val="0.5"
+   name="radius_slider"
+   show_text="true"
+   tool_tip="Radius in meters of the projected ground placement circle (also [ / ] or Shift+Scroll)"
+   top="266"
+   width="328" />
+  <slider
+   can_edit_text="true"
+   control_name="SlipstreamObjectBrushDensity"
+   decimal_digits="0"
+   follows="left|top|right"
+   height="16"
+   increment="1"
+   initial_value="3"
+   label="Objects / Click"
+   label_width="115"
+   layout="topleft"
+   left="10"
+   max_val="12"
+   min_val="1"
+   name="density_slider"
+   show_text="true"
+   tool_tip="How many objects are scattered per click or drag step"
+   top="290"
+   width="328" />
+  <slider
+   can_edit_text="true"
+   control_name="SlipstreamObjectBrushMinSpacing"
+   decimal_digits="2"
+   follows="left|top|right"
+   height="16"
+   increment="0.25"
+   initial_value="2.0"
+   label="Min Spacing (m)"
+   label_width="115"
+   layout="topleft"
+   left="10"
+   max_val="15.0"
+   min_val="0.0"
+   name="spacing_slider"
+   show_text="true"
+   tool_tip="Minimum distance between placed trees/objects to prevent trunk stacking"
+   top="314"
+   width="328" />
+
+  <text
+   follows="left|top"
+   height="16"
+   layout="topleft"
+   left="10"
+   name="order_label"
+   top="341"
+   width="115">
+    Placement Order
+  </text>
+  <combo_box
+   control_name="SlipstreamObjectBrushOrderMode"
+   follows="left|top|right"
+   height="20"
+   layout="topleft"
+   left="128"
+   name="order_combo"
+   tool_tip="How items are selected from your palette while painting"
+   top="338"
+   width="210">
+    <combo_box.item label="Random (Weighted)" name="0" value="0" />
+    <combo_box.item label="Balanced Shuffle" name="1" value="1" />
+    <combo_box.item label="Sequential" name="2" value="2" />
+  </combo_box>
+
+  <view_border
+   bevel_style="none"
+   follows="left|top|right"
+   height="0"
+   layout="topleft"
+   left="10"
+   name="sep2"
+   top="366"
+   width="328" />
+
+  <!-- Variation & Placement Physics -->
+  <check_box
+   control_name="SlipstreamObjectBrushRandomYaw"
+   follows="left|top"
+   height="16"
+   label="Random rotation (0 - 360 deg)"
+   layout="topleft"
+   left="10"
+   name="random_yaw_cb"
+   tool_tip="Apply random Z-axis rotation after each object rezzes"
+   top="376"
+   width="320" />
+  <slider
+   can_edit_text="true"
+   control_name="SlipstreamObjectBrushScaleJitter"
+   decimal_digits="0"
+   follows="left|top|right"
+   height="16"
+   increment="1"
+   initial_value="15"
+   label="Scale Jitter (%)"
+   label_width="115"
+   layout="topleft"
+   left="10"
+   max_val="40"
+   min_val="0"
+   name="scale_jitter_slider"
+   show_text="true"
+   tool_tip="Uniform random scale variation (+/-%) applied after rezzing"
+   top="400"
+   width="328" />
+  <slider
+   can_edit_text="true"
+   control_name="SlipstreamObjectBrushSinkZ"
+   decimal_digits="2"
+   follows="left|top|right"
+   height="16"
+   increment="0.02"
+   initial_value="0.05"
+   label="Ground Sink (m)"
+   label_width="115"
+   layout="topleft"
+   left="10"
+   max_val="1.50"
+   min_val="-0.50"
+   name="sink_z_slider"
+   show_text="true"
+   tool_tip="Embed trunks or rocks slightly into slopes (positive lowers Z)"
+   top="424"
+   width="328" />
+  <check_box
+   control_name="SlipstreamObjectBrushPaintOnObjects"
+   follows="left|top"
+   height="16"
+   label="Paint onto mesh / prims (not terrain only)"
+   layout="topleft"
+   left="10"
+   name="paint_on_objects_cb"
+   tool_tip="Raycast onto platform prims and mesh terrain when hovering over objects"
+   top="448"
+   width="328" />
+  <check_box
+   control_name="SlipstreamObjectBrushAlignToSlope"
+   follows="left|top"
+   height="16"
+   label="Align upright axis to ground slope"
+   layout="topleft"
+   left="10"
+   name="align_slope_cb"
+   tool_tip="Tilt placed bushes/rocks to match terrain or surface normal (leave unchecked for upright trees)"
+   top="468"
+   width="328" />
+  <spinner
+   control_name="SlipstreamObjectBrushReserveLI"
+   decimal_digits="0"
+   follows="left|top"
+   height="20"
+   increment="1"
+   initial_value="10"
+   label="Parcel LI Safety Reserve:"
+   label_width="155"
+   layout="topleft"
+   left="10"
+   max_val="500"
+   min_val="0"
+   name="reserve_li_spinner"
+   tool_tip="Automatically stop painting when parcel free Land Impact reaches or drops below this buffer"
+   top="492"
+   width="230" />
+
+  <!-- Bottom Actions & Hints -->
+  <button
+   follows="left|bottom"
+   height="24"
+   label="Undo Last Stroke"
+   layout="topleft"
+   left="10"
+   name="undo_stroke_btn"
+   tool_tip="DeRez all objects placed in the most recent brush stroke (Ctrl+Z)"
+   top="520"
+   width="160" />
+  <button
+   follows="right|bottom"
+   height="24"
+   label="Stop Queue"
+   layout="topleft"
+   left_pad="8"
+   name="stop_queue_btn"
+   tool_tip="Cancel pending placements in the rez queue"
+   top="520"
+   width="160" />
+  <text
+   follows="left|bottom|right"
+   font="SansSerifSmall"
+   height="16"
+   layout="topleft"
+   left="10"
+   name="hotkey_hint_text"
+   text_color="LtGray_50"
+   top="548"
+   width="328">
+    Drag: Paint | Alt: Cam | [/] or Shift+Wheel: Size | Esc
+  </text>
+
+</floater>

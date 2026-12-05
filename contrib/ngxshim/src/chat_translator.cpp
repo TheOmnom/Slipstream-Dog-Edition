@@ -1641,27 +1641,143 @@ std::mutex  g_testStatusMutex;
 std::wstring g_testStatusMsg;
 
 static const wchar_t* const kCommonLanguages[] = {
-    L"Spanish",
-    L"English",
-    L"Portuguese (Brazilian)",
-    L"Portuguese",
-    L"French",
-    L"German",
-    L"Italian",
-    L"Japanese",
-    L"Korean",
+    L"Afrikaans",
+    L"Albanian",
+    L"Amharic",
+    L"Arabic",
+    L"Armenian",
+    L"Assamese",
+    L"Aymara",
+    L"Azerbaijani",
+    L"Bambara",
+    L"Basque",
+    L"Belarusian",
+    L"Bengali",
+    L"Bhojpuri",
+    L"Bosnian",
+    L"Bulgarian",
+    L"Burmese",
+    L"Catalan",
+    L"Cebuano",
+    L"Chichewa",
+    L"Chinese (Cantonese)",
     L"Chinese (Simplified)",
     L"Chinese (Traditional)",
-    L"Russian",
-    L"Arabic",
+    L"Corsican",
+    L"Croatian",
+    L"Czech",
+    L"Danish",
+    L"Dhivehi",
+    L"Dogri",
     L"Dutch",
-    L"Polish",
-    L"Turkish",
-    L"Swedish",
-    L"Tagalog",
-    L"Vietnamese",
-    L"Thai",
+    L"English",
+    L"Esperanto",
+    L"Estonian",
+    L"Ewe",
+    L"Filipino / Tagalog",
+    L"Finnish",
+    L"French",
+    L"Frisian",
+    L"Galician",
+    L"Georgian",
+    L"German",
+    L"Greek",
+    L"Guarani",
+    L"Gujarati",
+    L"Haitian Creole",
+    L"Hausa",
+    L"Hawaiian",
+    L"Hebrew",
     L"Hindi",
+    L"Hmong",
+    L"Hungarian",
+    L"Icelandic",
+    L"Igbo",
+    L"Ilocano",
+    L"Indonesian",
+    L"Irish",
+    L"Italian",
+    L"Japanese",
+    L"Javanese",
+    L"Kannada",
+    L"Kazakh",
+    L"Khmer",
+    L"Kinyarwanda",
+    L"Konkani",
+    L"Korean",
+    L"Krio",
+    L"Kurdish (Kurmanji)",
+    L"Kurdish (Sorani)",
+    L"Kyrgyz",
+    L"Lao",
+    L"Latin",
+    L"Latvian",
+    L"Lingala",
+    L"Lithuanian",
+    L"Luganda",
+    L"Luxembourgish",
+    L"Macedonian",
+    L"Maithili",
+    L"Malagasy",
+    L"Malay",
+    L"Malayalam",
+    L"Maltese",
+    L"Maori",
+    L"Marathi",
+    L"Meiteilon (Manipuri)",
+    L"Mizo",
+    L"Mohawk",
+    L"Mongolian",
+    L"Nepali",
+    L"Norwegian",
+    L"Odia (Oriya)",
+    L"Oromo",
+    L"Pashto",
+    L"Persian (Farsi)",
+    L"Polish",
+    L"Portuguese (Brazilian)",
+    L"Portuguese (European)",
+    L"Punjabi",
+    L"Quechua",
+    L"Romanian",
+    L"Russian",
+    L"Samoan",
+    L"Sanskrit",
+    L"Scots Gaelic",
+    L"Sepedi",
+    L"Serbian",
+    L"Sesotho",
+    L"Shona",
+    L"Sindhi",
+    L"Sinhala",
+    L"Slovak",
+    L"Slovenian",
+    L"Somali",
+    L"Spanish",
+    L"Spanish (Latin American)",
+    L"Sundanese",
+    L"Swahili",
+    L"Swedish",
+    L"Tajik",
+    L"Tamil",
+    L"Tatar",
+    L"Telugu",
+    L"Thai",
+    L"Tigrinya",
+    L"Tsonga",
+    L"Turkish",
+    L"Turkmen",
+    L"Twi",
+    L"Ukrainian",
+    L"Urdu",
+    L"Uyghur",
+    L"Uzbek",
+    L"Vietnamese",
+    L"Welsh",
+    L"Xhosa",
+    L"Yiddish",
+    L"Yoruba",
+    L"Zulu",
 };
 
 static const wchar_t* const kModelChoices[] = {
@@ -1684,8 +1800,20 @@ void populateSettingsControls(SettingsUI* ui)
     }
 
     SetWindowTextW(ui->hEditKey, utf8ToWide(cfg.apiKey).c_str());
-    SetWindowTextW(ui->hComboOutLang, utf8ToWide(cfg.outgoingLang).c_str());
-    SetWindowTextW(ui->hComboInLang, utf8ToWide(cfg.incomingLang).c_str());
+    auto setComboValue = [](HWND hCombo, const std::wstring& val)
+    {
+        LRESULT idx = SendMessageW(hCombo, CB_FINDSTRINGEXACT, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(val.c_str()));
+        if (idx != CB_ERR)
+        {
+            SendMessageW(hCombo, CB_SETCURSEL, static_cast<WPARAM>(idx), 0);
+        }
+        else
+        {
+            SetWindowTextW(hCombo, val.c_str());
+        }
+    };
+    setComboValue(ui->hComboOutLang, utf8ToWide(cfg.outgoingLang));
+    setComboValue(ui->hComboInLang,  utf8ToWide(cfg.incomingLang));
 
     std::string normModel = normalizeModelId(cfg.model);
     std::wstring modelDisplay = utf8ToWide(normModel);
@@ -1798,17 +1926,19 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             mkLabel(L"Outgoing Language (Translate your sent IMs/chat into):", 18, 160, 420, 20, true);
             ui->hComboOutLang = CreateWindowExW(0, L"COMBOBOX", L"",
                                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL,
-                                                18, 184, 280, 260, hwnd,
+                                                18, 184, 320, 320, hwnd,
                                                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_OUT_LANG_COMBO)), hInst, nullptr);
             SendMessageW(ui->hComboOutLang, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
+            SendMessageW(ui->hComboOutLang, 0x1701 /*CB_SETMINVISIBLE*/, 16, 0);
 
             // Incoming Language
             mkLabel(L"Incoming Language (Auto-detect incoming -> Translate into):", 18, 222, 450, 20, true);
             ui->hComboInLang = CreateWindowExW(0, L"COMBOBOX", L"",
                                                WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL,
-                                               18, 246, 280, 260, hwnd,
+                                               18, 246, 320, 320, hwnd,
                                                reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_IN_LANG_COMBO)), hInst, nullptr);
             SendMessageW(ui->hComboInLang, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
+            SendMessageW(ui->hComboInLang, 0x1701 /*CB_SETMINVISIBLE*/, 16, 0);
 
             for (const wchar_t* lang : kCommonLanguages)
             {

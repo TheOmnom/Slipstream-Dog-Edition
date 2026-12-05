@@ -163,6 +163,7 @@ with the same filename but different name
   <texture name="Command_Webbrowser_Icon"   file_name="toolbar_icons/web.png"          preload="true" />
   <texture name="Command_FishingSpy_Icon"   file_name="toolbar_icons/script.png"       preload="true" vector_file="phosphor/fish.svg" vector_color="IconColor" vector_box="0.056,0.056,0.944,0.944" />
   <texture name="Command_ExternalOverlay_Icon" file_name="toolbar_icons/script.png"    preload="true" vector_file="phosphor/stack.svg" vector_color="IconColor" vector_box="0.056,0.056,0.944,0.944" />
+  <texture name="Command_ObjectBrush_Icon"     file_name="toolbar_icons/script.png"    preload="true" vector_file="phosphor/paint-brush.svg" vector_color="IconColor" vector_box="0.056,0.056,0.944,0.944" />
   <texture name="Caret_Top_Icon"            file_name="toolbar_icons/caret_top.png"    preload="true" scale.left="1" scale.top="28" scale.right="15" scale.bottom="5" />
   <texture name="Caret_Bottom_Icon"         file_name="toolbar_icons/caret_bottom.png" preload="true" scale.left="1" scale.top="23" scale.right="15" scale.bottom="1" />
   <texture name="Caret_Right_Icon"          file_name="toolbar_icons/caret_right.png"  preload="true" scale.left="5" scale.top="15" scale.right="28" scale.bottom="1" />

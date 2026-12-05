@@ -4465,6 +4465,8 @@ name="Command_360_Capture_Label">360 snapshot</string>
   <string name="Command_FishingSpy_Tooltip">Toggle [N-O] Fishing Spy (auto-triggers Ctrl+N on Cast and Ctrl+X on Reel)</string>
   <string name="Command_ExternalOverlay_Label">Overlay</string>
   <string name="Command_ExternalOverlay_Tooltip">Open or close the External API Overlay window</string>
+  <string name="Command_ObjectBrush_Label">Object Brush</string>
+  <string name="Command_ObjectBrush_Tooltip">Toggle Object / Foliage Brush Mode and open brush settings</string>
 
   <string name="Command_360_Capture_Tooltip">Capture a 360 equirectangular image</string>
   <string name="Command_AboutLand_Tooltip">Information about the land you're visiting</string>

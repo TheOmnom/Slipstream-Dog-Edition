@@ -460,7 +460,7 @@ void LLCleanRendererVK::pdnFrame(uint32_t rw, uint32_t rh, bool sample)
     // Under DLSS Ray Reconstruction one a-trous iteration (owner A/B 2026-11-09: 1 looks the same as 3 there,
     // the network does the wide filtering; ~0.65 ms at 1280x696 on a 5090). RenderVKDenoiseAtrous is the
     // quality setting for every other frame.
-    if (dlssRrFrame() && scale >= 0.999f) atrous = 1u;
+    if (dlssRrFrame()) atrous = 1u;
     mPdnAtrous = LLCleanDenoiserVK::clampIters(atrous);
     if (!mPdn) return;
     // This frame can sample: the setting, the kernels, ray-traced projector records, a valid TLAS.

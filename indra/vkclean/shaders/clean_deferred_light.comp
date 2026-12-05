@@ -13117,17 +13117,9 @@ void pdnProjSample(uint li, vec2 npx, out ShadowSample S)
     S.radius = soft;
     S.tmax = 0.0;
     S.nRays = 1u;   // (projShadowRayCore max_n = 1)
-    if (soft > 0.0)
-    {
-        const uvec2 npu = uvec2(ivec2(floor(npx)));
-        uint ns = pdnPcg(npu.x * 2731u ^ pdnPcg(npu.y * 6151u + li * 977u + 0x9e3779b9u));
-        S.noise = vec2(fract(pdnRand(ns) + rt_noise_shift.x),
-                       6.2831853 * fract(pdnRand(ns) + rt_noise_shift.y));
-    }
-    else
-    {
-        S.noise = vec2(0.0);
-    }
+    S.noise = soft > 0.0 ? vec2(fract(projIGN(npx) + rt_noise_shift.x),
+                                6.2831853 * fract(projIGN(npx.yx + vec2(17.0, 59.0)) + rt_noise_shift.y))
+                         : vec2(0.0);
 }
 #endif
 
@@ -15485,7 +15477,7 @@ void DEFER_MAIN()
     // ==== (#1031) THE SELECTION, AS SELECT LEFT IT (the descriptor; the layout at its declaration), the
     //      gate, the visibilities VIS stored. The end-of-texel words -- nCand, fMove, the split ids, the
     //      ReSTIR view's -- are read after the samples ====
-    PdnSelD sel = pdnSelLoad(sdi, sd0);
+    const PdnSelD sel = pdnSelLoad(sdi, sd0);
     const uint gateM = pdn_sel[sdi + 3u].z;
     const uint vslots = pdnVisSlots();
     const uint vbase = pdnVisBase(D) + pdnTexel(m, D) * vslots;
@@ -15508,7 +15500,6 @@ void DEFER_MAIN()
     // it fully blocked (rvOccLi), one that reached it (rvVisLi) -- the reservoir store after the loop
     uint rvOccLi = 0xFFFFFFFFu, rvVisLi = 0xFFFFFFFFu;
     bool casterMoved = false;
-    bool exactStoch = false;
     uint repLight = 0u;     // (THE MOVER REPORT: the reported sample's light key, deferMotReportKey; 0 = none)
     bool repMover = false;  // (... a moving caster blocked it)
     [[dont_unroll]] for (uint si = 0u; si < nProj + spN + nOcP; ++si)
@@ -15535,7 +15526,6 @@ void DEFER_MAIN()
                 if (!rsEmTerms(li - REGIR_EM_KEY, P, s.N, diffuseColor, dt)) continue;
                 st = vec3(0.0); pd = 0.0;
                 ++emRays;
-                if (!ocP && spT < 0) exactStoch = true;
             }
             else
             {
@@ -15543,7 +15533,6 @@ void DEFER_MAIN()
                     continue;
                 if (max(max(dt.r, dt.g), dt.b) + max(max(st.r, st.g), st.b) <= 0.0) continue;   // (a black gobo texel: no ray)
                 sLi = li;
-                if (!ocP && spT < 0 && pdnSampleDisc(li) > 0.0) exactStoch = true;
             }
         }
         // (#1031) the visibility VIS traced for this sample (the receiver rules, the facing gate, the walk)
@@ -15708,7 +15697,6 @@ void DEFER_MAIN()
     const vec2 dS = pdnPrevDelta(P, m, vec2(D), pw);
     vec2 dV = dS;
     if (hitDist > 0.0) dV = pdnPrevDelta(P + normalize(P - pc.u_cam_time.xyz) * hitDist, m, vec2(D), pwv);
-    if (exactStoch) sel.exact = false;
     // (w: the moved lights' share x 255, clean_dn_temporal.comp's moving-light rule; 0 = none)
     imageStore(uPdnMot, PDN_MOT(m), uvec4(packHalf2x16(dS), packHalf2x16(dV), floatBitsToUint(pw),
                                  uint(clamp(fMove, 0.0, 1.0) * 255.0 + 0.5) | (casterMoved ? 256u : 0u)
@@ -15843,7 +15831,6 @@ void DEFER_MAIN()
 #define SSS_CDF_N 64                          // lane CDF table intervals
 #define SSS_RADIUS_MM 8.0
 #define SSS_TILT_MAX 4.0                      // a neighbour step > 4 x the screen step is an edge, not a slope
-#define SSS_NORM_DOT_MIN 0.55                 // geometric normal fold (> ~56 deg) forms a barrier (lip/eyelid/nose creases)
 #define SSS_GAP 64                            // non-skin entries a barrier test looks back across
 #define SSS_ENT_MAX 896                       // staged entries per run (the run + both aprons)
 #define SSS_K_MAX 4                           // entries per thread in the scan: ceil(SSS_ENT_MAX / SSS_SEG)
@@ -15951,10 +15938,10 @@ bool sssIsSkin(ivec2 q)
         && gbufferIsSkin(defTexel(uG2, q));
 }
 // One staged texel: false off the skin; else its lane values (horizontal: the irradiance in v1;
-// vertical: the row pass's two words), its eye distance, and its geometric normal.
-bool sssTexel(ivec2 q, out vec3 v1, out vec3 v2, out float dist, out vec3 geomN)
+// vertical: the row pass's two words) and its eye distance.
+bool sssTexel(ivec2 q, out vec3 v1, out vec3 v2, out float dist)
 {
-    v1 = vec3(0.0); v2 = vec3(0.0); dist = 0.0; geomN = vec3(0.0);
+    v1 = vec3(0.0); v2 = vec3(0.0); dist = 0.0;
     if (!sssIsSkin(q)) return false;
 #ifdef CLEAN_SSS_VERTICAL
     v1 = dsUnpackRGB9E5(imageLoad(uSssTmp, sssTmpAt(q, 0)).x);
@@ -15963,7 +15950,6 @@ bool sssTexel(ivec2 q, out vec3 v1, out vec3 v2, out float dist, out vec3 geomN)
     v1 = dsUnpackRGB9E5(imageLoad(uSssDiff, DS_TEXEL(q)).x);
 #endif
     dist = length(sssPos(q, defTexel(uDepthG, q).r));
-    geomN = gbOctDecode(defTexel(uG1, q).zw);
     return true;
 }
 // A point u (entries) of the staged run, relative to the centre's quantised lane values c1 / c2:
@@ -16154,30 +16140,18 @@ void DEFER_MAIN()
         const int e = lx * K + j;
         if (j >= K || e >= L) continue;
         float dsum = 0.0, dprev = -1.0;
-        vec3 nsum = vec3(0.0), nprev = vec3(0.0);
-        int tprev = -1;
         bool jump = false;
         for (int t = 0; t < B; ++t)
         {
-            vec3 v1, v2, ng;
+            vec3 v1, v2;
             float d;
-            if (!sssTexel(sssAt(base + e * B + t, across), v1, v2, d, ng)) continue;
-            if (dprev >= 0.0)
-            {
-                const float dt = float(t - tprev);
-                if (abs(d - dprev) > SSS_TILT_MAX * theta * dt * min(d, dprev)
-                    || dot(ng, nprev) < SSS_NORM_DOT_MIN)
-                {
-                    jump = true;
-                }
-            }
-            dprev = d; nprev = ng; tprev = t;
-            e1[j] += v1; e2[j] += v2; en[j] += 1; dsum += d; nsum += ng;
+            if (!sssTexel(sssAt(base + e * B + t, across), v1, v2, d)) { dprev = -1.0; continue; }
+            if (dprev >= 0.0 && abs(d - dprev) > SSS_TILT_MAX * theta * min(d, dprev)) jump = true;
+            dprev = d;
+            e1[j] += v1; e2[j] += v2; en[j] += 1; dsum += d;
         }
         vmax = max(vmax, max(max(e1[j].r, max(e1[j].g, e1[j].b)), max(e2[j].r, max(e2[j].g, e2[j].b))));
-        const vec2 noct = en[j] > 0 && dot(nsum, nsum) > 1e-12 ? gbOctEncode(normalize(nsum)) : vec2(0.0);
-        s_sssQ[e] = ivec4(floatBitsToInt(en[j] > 0 ? dsum / float(en[j]) : -1.0), jump ? 1 : 0,
-                          floatBitsToInt(noct.x), floatBitsToInt(noct.y));
+        s_sssQ[e] = ivec4(floatBitsToInt(en[j] > 0 ? dsum / float(en[j]) : -1.0), jump ? 1 : 0, 0, 0);
     }
     if (vmax > 0.0) atomicMax(s_sssMax, floatBitsToUint(vmax));
     if (gl_LocalInvocationIndex <= uint(SSS_CDF_N))
@@ -16207,20 +16181,17 @@ void DEFER_MAIN()
         if (j < K && e < L && en[j] > 0)
         {
             const float d = intBitsToFloat(s_sssQ[e].x);
-            const vec3 nc = gbOctDecode(vec2(intBitsToFloat(s_sssQ[e].z), intBitsToFloat(s_sssQ[e].w)));
             bool cut = s_sssQ[e].y != 0 || (e > 0 && s_sssQ[e - 1].y != 0);
             if (!cut)
             {
-                // The nearest skin entry before this one: a depth jump or geometric-normal fold to it, or none within SSS_GAP.
+                // The nearest skin entry before this one: a depth jump to it, or none within SSS_GAP.
                 bool found = false;
                 for (int g = 1; g <= SSS_GAP && e - g >= 0; ++g)
                 {
                     const float dg = intBitsToFloat(s_sssQ[e - g].x);
                     if (dg < 0.0) continue;
                     found = true;
-                    const vec3 ng = gbOctDecode(vec2(intBitsToFloat(s_sssQ[e - g].z), intBitsToFloat(s_sssQ[e - g].w)));
-                    cut = abs(d - dg) > SSS_TILT_MAX * theta * min(float(g * B), float(4 * B)) * min(d, dg)
-                       || dot(nc, ng) < SSS_NORM_DOT_MIN;
+                    cut = abs(d - dg) > SSS_TILT_MAX * theta * float(g * B) * min(d, dg);
                     break;
                 }
                 if (!found && e > SSS_GAP) cut = true;

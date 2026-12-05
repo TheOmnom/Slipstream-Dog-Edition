@@ -1800,6 +1800,16 @@ function="World.EnvPreset"
             <menu_item_check.on_enable
              function="Build.EnabledOrActive" />
        </menu_item_check>
+       <menu_item_check
+         label="Object Brush..."
+         name="Object Brush">
+            <menu_item_check.on_check
+             function="Floater.IsOpen"
+             parameter="object_brush" />
+            <menu_item_check.on_click
+             function="Floater.ToggleOrBringToFront"
+             parameter="object_brush" />
+       </menu_item_check>
        <menu
           create_jump_keys="true"
           label="Select Build Tool"

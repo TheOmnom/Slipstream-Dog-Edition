@@ -1224,5 +1224,18 @@
       <key>Value</key>
       <string />
   </map>
+  <key>SlipstreamObjectBrushPalette</key>
+  <map>
+      <key>Comment</key>
+      <string>Saved per-account Object Brush palette entries (item_uuid:weight comma list).</string>
+      <key>HideFromEditor</key>
+      <integer>1</integer>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>String</string>
+      <key>Value</key>
+      <string />
+  </map>
 </map>
 </llsd>

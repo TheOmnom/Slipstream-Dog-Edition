@@ -12,6 +12,7 @@
 #define SL_EXTERNALOVERLAY_H
 
 #include <map>
+#include <memory>
 #include <string>
 
 #include "llfloater.h"
@@ -84,6 +85,7 @@ private:
     void updateLayoutForPinnedImage();
     void drawPinnedImage(const LLRect& area);
     void syncFromStore(bool force);
+    const LLFontGL* resolveOverlayFont(const std::string& font_size, const std::string& font_path);
 
     LLTextEditor*              mOutputEditor       = nullptr;
     LLTextBox*                 mOpacityLabel       = nullptr;
@@ -107,7 +109,9 @@ private:
     std::string                mPinnedPosition     = "top";
     LLRect                     mPinnedDrawRect;
 
-    std::map<U64, InlineImageCache> mInlineTextures;
+    std::map<U64, InlineImageCache>          mInlineTextures;
+    std::map<std::string, std::unique_ptr<LLFontGL>> mCustomFonts;
+    S32                                      mFontResGen = -1;
 };
 
 #endif // SL_EXTERNALOVERLAY_H

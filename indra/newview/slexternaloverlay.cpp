@@ -12,6 +12,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -176,7 +177,9 @@ namespace
         U64                      imageRevision = 1;
         U32                      maxLines      = 200;
         std::string              title         = "External Overlay";
-        std::string              fontSize      = "medium"; // "small" | "medium" | "large"
+        std::string              fontSize      = "medium"; // "small" | "medium" | "large" | "xlarge" | "huge" | "<size>"
+        std::string              fontFamily;
+        std::string              fontPath;
 
         // Dedicated pinned image slot
         LLPointer<LLImageRaw>    pinnedRaw;
@@ -251,6 +254,400 @@ namespace
         while (!s.empty() && is_ws(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
         while (!s.empty() && is_ws(static_cast<unsigned char>(s.back()))) s.pop_back();
         return s;
+    }
+
+    std::string pathToUtf8(const std::filesystem::path& p)
+    {
+        const auto u8 = p.generic_u8string();
+        return std::string(u8.begin(), u8.end());
+    }
+
+    bool hasSupportedFontExt(const std::filesystem::path& p)
+    {
+        const auto u8 = p.extension().u8string();
+        const std::string ext = toLowerAscii(std::string(u8.begin(), u8.end()));
+        return ext == ".ttf" || ext == ".otf" || ext == ".ttc";
+    }
+
+    std::string cleanWinFontName(std::string name)
+    {
+        for (const char* suffix : { " (TrueType)", " (OpenType)", " (All res)", " (VGA res)" })
+        {
+            const std::string lsuf = toLowerAscii(suffix);
+            const std::string lname = toLowerAscii(name);
+            if (lname.size() >= lsuf.size() && lname.compare(lname.size() - lsuf.size(), lsuf.size(), lsuf) == 0)
+            {
+                name.erase(name.size() - lsuf.size());
+                break;
+            }
+        }
+        return trimAscii(name);
+    }
+
+#if LL_WINDOWS
+    std::string wideToUtf8(const wchar_t* w)
+    {
+        if (!w || !*w) return {};
+        const int need = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+        if (need <= 1) return {};
+        std::string out(static_cast<size_t>(need - 1), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, w, -1, out.data(), need, nullptr, nullptr);
+        return out;
+    }
+#endif
+
+    struct SystemFontEntry
+    {
+        std::string name;
+        std::string file;
+        std::string path;
+    };
+
+    std::mutex                   gFontCatalogMutex;
+    bool                         gFontCatalogLoaded = false;
+    std::vector<SystemFontEntry> gFontCatalog;
+
+    const std::vector<SystemFontEntry>& getSystemFonts(bool force_refresh = false)
+    {
+        std::lock_guard<std::mutex> lock(gFontCatalogMutex);
+        if (gFontCatalogLoaded && !force_refresh)
+        {
+            return gFontCatalog;
+        }
+
+        std::vector<SystemFontEntry> found;
+        std::map<std::string, size_t> seen_paths;
+
+        auto add_entry = [&](const std::string& raw_name, const std::filesystem::path& p)
+        {
+            std::error_code ec;
+            if (!hasSupportedFontExt(p) || !std::filesystem::is_regular_file(p, ec))
+            {
+                return;
+            }
+            const std::string norm_path = pathToUtf8(p);
+            const std::string key = toLowerAscii(norm_path);
+            if (seen_paths.find(key) != seen_paths.end())
+            {
+                return;
+            }
+            SystemFontEntry e;
+            const auto file_u8 = p.filename().u8string();
+            const auto stem_u8 = p.stem().u8string();
+            e.file = std::string(file_u8.begin(), file_u8.end());
+            e.path = norm_path;
+            e.name = trimAscii(raw_name);
+            if (e.name.empty())
+            {
+                e.name = std::string(stem_u8.begin(), stem_u8.end());
+            }
+            seen_paths[key] = found.size();
+            found.push_back(std::move(e));
+        };
+
+#if LL_WINDOWS
+        const std::filesystem::path sys_fonts_dir = fsyspath(LLFontGL::getFontPathSystem());
+        for (HKEY hive : { HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER })
+        {
+            HKEY hKey = nullptr;
+            if (RegOpenKeyExW(hive, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts", 0, KEY_READ, &hKey) == ERROR_SUCCESS)
+            {
+                wchar_t val_name[512];
+                BYTE    val_data[2048];
+                DWORD   idx = 0;
+                while (true)
+                {
+                    DWORD name_len = 512;
+                    DWORD data_len = sizeof(val_data);
+                    DWORD type = 0;
+                    const LONG rc = RegEnumValueW(hKey, idx++, val_name, &name_len, nullptr, &type, val_data, &data_len);
+                    if (rc == ERROR_NO_MORE_ITEMS)
+                    {
+                        break;
+                    }
+                    if (rc != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ) || data_len < sizeof(wchar_t))
+                    {
+                        continue;
+                    }
+                    const wchar_t* wfile = reinterpret_cast<const wchar_t*>(val_data);
+                    std::filesystem::path fp = fsyspath(wideToUtf8(wfile));
+                    if (fp.is_relative())
+                    {
+                        fp = sys_fonts_dir / fp;
+                    }
+                    add_entry(cleanWinFontName(wideToUtf8(val_name)), fp);
+                }
+                RegCloseKey(hKey);
+            }
+        }
+
+        std::vector<std::filesystem::path> scan_dirs = { sys_fonts_dir };
+        if (const wchar_t* local_app = _wgetenv(L"LOCALAPPDATA"); local_app && *local_app)
+        {
+            scan_dirs.push_back(fsyspath(wideToUtf8(local_app)) / "Microsoft" / "Windows" / "Fonts");
+        }
+        for (const auto& dir : scan_dirs)
+        {
+            std::error_code ec;
+            if (!std::filesystem::is_directory(dir, ec)) continue;
+            for (const auto& entry : std::filesystem::directory_iterator(dir, ec))
+            {
+                if (ec) break;
+                if (entry.is_regular_file(ec))
+                {
+                    add_entry({}, entry.path());
+                }
+            }
+        }
+#else
+        std::vector<std::filesystem::path> scan_dirs = {
+            fsyspath(LLFontGL::getFontPathSystem()),
+            fsyspath("/usr/share/fonts"),
+            fsyspath("/usr/local/share/fonts"),
+            fsyspath("/Library/Fonts"),
+            fsyspath("/System/Library/Fonts"),
+        };
+        if (const char* home = std::getenv("HOME"); home && *home)
+        {
+            scan_dirs.push_back(fsyspath(home) / ".local" / "share" / "fonts");
+            scan_dirs.push_back(fsyspath(home) / "Library" / "Fonts");
+        }
+        for (const auto& dir : scan_dirs)
+        {
+            std::error_code ec;
+            if (!std::filesystem::is_directory(dir, ec)) continue;
+            for (const auto& entry : std::filesystem::recursive_directory_iterator(
+                     dir, std::filesystem::directory_options::skip_permission_denied, ec))
+            {
+                if (ec) break;
+                if (entry.is_regular_file(ec))
+                {
+                    add_entry({}, entry.path());
+                }
+            }
+        }
+#endif
+
+        std::sort(found.begin(), found.end(), [](const SystemFontEntry& a, const SystemFontEntry& b)
+        {
+            const std::string la = toLowerAscii(a.name);
+            const std::string lb = toLowerAscii(b.name);
+            if (la != lb) return la < lb;
+            return toLowerAscii(a.file) < toLowerAscii(b.file);
+        });
+
+        gFontCatalog = std::move(found);
+        gFontCatalogLoaded = true;
+        return gFontCatalog;
+    }
+
+    bool resolveSystemFontRequest(const std::string& family_in,
+                                  const std::string& path_in,
+                                  std::string& out_family,
+                                  std::string& out_path,
+                                  std::string& out_error)
+    {
+        const std::string fam = trimAscii(family_in);
+        const std::string fpath = trimAscii(path_in);
+        const std::string lfam = toLowerAscii(fam);
+
+        if (fpath.empty() && (fam.empty() || lfam == "default" || lfam == "sansserif" || lfam == "viewer" || lfam == "none"))
+        {
+            out_family.clear();
+            out_path.clear();
+            return true;
+        }
+
+        const std::string direct_candidate = !fpath.empty() ? fpath : fam;
+        std::filesystem::path direct_p = fsyspath(direct_candidate);
+        std::error_code ec;
+        if (direct_p.is_absolute() && std::filesystem::is_regular_file(direct_p, ec))
+        {
+            if (!hasSupportedFontExt(direct_p))
+            {
+                out_error = "Unsupported font extension (expected .ttf, .otf, or .ttc)";
+                return false;
+            }
+            out_path = pathToUtf8(direct_p);
+            const auto stem_u8 = direct_p.stem().u8string();
+            out_family = !fam.empty() && fpath.empty() ? std::string(stem_u8.begin(), stem_u8.end())
+                       : (!fam.empty() ? fam : std::string(stem_u8.begin(), stem_u8.end()));
+            return true;
+        }
+        if (!fpath.empty())
+        {
+            out_error = "Font file not found or unsupported extension: " + fpath;
+            return false;
+        }
+
+        const auto& catalog = getSystemFonts(false);
+        const std::string q = lfam;
+        const SystemFontEntry* match = nullptr;
+
+        for (const auto& e : catalog)
+        {
+            const std::string ln = toLowerAscii(e.name);
+            const std::string lf = toLowerAscii(e.file);
+            const auto stem_u8 = fsyspath(e.file).stem().u8string();
+            const std::string ls = toLowerAscii(std::string(stem_u8.begin(), stem_u8.end()));
+            if (ln == q || lf == q || ls == q)
+            {
+                match = &e;
+                break;
+            }
+        }
+        if (!match)
+        {
+            for (const auto& e : catalog)
+            {
+                std::string ln = toLowerAscii(e.name);
+                constexpr const char* reg = " regular";
+                if (ln.size() > 8 && ln.compare(ln.size() - 8, 8, reg) == 0)
+                {
+                    ln.erase(ln.size() - 8);
+                }
+                if (ln == q)
+                {
+                    match = &e;
+                    break;
+                }
+            }
+        }
+        if (!match)
+        {
+            const bool q_styled = (q.find("bold") != std::string::npos
+                                || q.find("italic") != std::string::npos
+                                || q.find("light") != std::string::npos
+                                || q.find("semibold") != std::string::npos);
+            for (const auto& e : catalog)
+            {
+                const std::string ln = toLowerAscii(e.name);
+                if (ln.size() > q.size() && ln.compare(0, q.size(), q) == 0 && (ln[q.size()] == ' ' || ln[q.size()] == '&'))
+                {
+                    const bool is_styled = (ln.find("bold") != std::string::npos
+                                         || ln.find("italic") != std::string::npos
+                                         || ln.find("light") != std::string::npos
+                                         || ln.find("semibold") != std::string::npos);
+                    if (!match || (!q_styled && !is_styled))
+                    {
+                        match = &e;
+                        if (q_styled || !is_styled)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!match)
+        {
+            out_error = "System font not found: " + fam;
+            return false;
+        }
+        out_family = match->name;
+        out_path   = match->path;
+        return true;
+    }
+
+    std::string formatSizeNumber(double val)
+    {
+        const double clamped = llclamp(val, 6.0, 72.0);
+        const double rounded = std::round(clamped * 2.0) / 2.0;
+        if (std::abs(rounded - std::round(rounded)) < 0.05)
+        {
+            return std::to_string(static_cast<int>(std::llround(rounded)));
+        }
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%.1f", rounded);
+        return std::string(buf);
+    }
+
+    bool parseFontSizeSpec(const boost::json::value& v, std::string& out_normalized)
+    {
+        if (v.is_double())
+        {
+            out_normalized = formatSizeNumber(v.as_double());
+            return true;
+        }
+        if (v.is_int64())
+        {
+            out_normalized = formatSizeNumber(static_cast<double>(v.as_int64()));
+            return true;
+        }
+        if (v.is_uint64())
+        {
+            out_normalized = formatSizeNumber(static_cast<double>(v.as_uint64()));
+            return true;
+        }
+        if (v.is_string())
+        {
+            std::string s = toLowerAscii(trimAscii(std::string(v.as_string())));
+            if (const size_t paren = s.find('('); paren != std::string::npos)
+            {
+                s = trimAscii(s.substr(0, paren));
+            }
+            if (s == "small" || s == "medium" || s == "large")
+            {
+                out_normalized = s;
+                return true;
+            }
+            if (s == "xlarge" || s == "x-large" || s == "xl")
+            {
+                out_normalized = "xlarge";
+                return true;
+            }
+            if (s == "huge" || s == "xxlarge" || s == "xx-large" || s == "xxl")
+            {
+                out_normalized = "huge";
+                return true;
+            }
+            bool is_pt = false;
+            if (s.size() > 2 && s.compare(s.size() - 2, 2, "pt") == 0)
+            {
+                is_pt = true;
+                s = trimAscii(s.substr(0, s.size() - 2));
+            }
+            else if (s.size() > 2 && s.compare(s.size() - 2, 2, "px") == 0)
+            {
+                s = trimAscii(s.substr(0, s.size() - 2));
+            }
+            if (!s.empty())
+            {
+                char* endp = nullptr;
+                const double val = std::strtod(s.c_str(), &endp);
+                if (endp != s.c_str() && *endp == '\0' && val > 0.0)
+                {
+                    out_normalized = formatSizeNumber(val) + (is_pt ? "pt" : "");
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    F32 fontSizeToPoints(const std::string& fs)
+    {
+        // Preset pixel sizes (at 96 DPI: pt = px * 0.75):
+        // Small (11) -> 8.25pt, Medium (14) -> 10.5pt, Large (18) -> 13.5pt, X-Large (24) -> 18.0pt, Huge (30) -> 22.5pt
+        if (fs == "small")  return 8.25f;
+        if (fs == "medium") return 10.5f;
+        if (fs == "large")  return 13.5f;
+        if (fs == "xlarge") return 18.0f;
+        if (fs == "huge")   return 22.5f;
+        if (!fs.empty())
+        {
+            const bool is_pt = fs.size() > 2 && fs.compare(fs.size() - 2, 2, "pt") == 0;
+            const std::string num = is_pt ? fs.substr(0, fs.size() - 2) : fs;
+            char* endp = nullptr;
+            const float val = std::strtof(num.c_str(), &endp);
+            if (endp != num.c_str() && val > 0.0f)
+            {
+                const float clamped = llclamp(val, 6.0f, 72.0f);
+                return is_pt ? clamped : (clamped * 0.75f);
+            }
+        }
+        return 10.5f;
     }
 
     std::string urlDecode(const std::string& s)
@@ -643,6 +1040,8 @@ namespace
         obj["click_through"]  = gStore.hasPendingClickThrough ? gStore.pendingClickThrough : gStore.statusClickThrough;
         obj["title"]          = gStore.title;
         obj["font_size"]      = gStore.fontSize;
+        obj["font_family"]    = gStore.fontFamily;
+        obj["font_path"]      = gStore.fontPath;
         obj["line_count"]     = static_cast<std::uint64_t>(gStore.entries.size());
         obj["max_lines"]      = static_cast<std::uint64_t>(gStore.maxLines);
         obj["revision"]       = static_cast<std::uint64_t>(gStore.revision);
@@ -993,6 +1392,67 @@ namespace
             resp["ok"]       = true;
             resp["revision"] = static_cast<std::uint64_t>(rev);
             resp["messages"] = std::move(arr);
+            sendHttpResponse(client, 200, "OK", boost::json::serialize(resp));
+            closeSock(client);
+            return;
+        }
+
+        if (method == "get" && path == "/fonts")
+        {
+            std::string filter_q;
+            if (auto it = query.find("q"); it != query.end())
+            {
+                filter_q = toLowerAscii(trimAscii(it->second));
+            }
+            bool refresh = false;
+            if (auto it = query.find("refresh"); it != query.end())
+            {
+                const std::string lv = toLowerAscii(it->second);
+                refresh = (lv == "1" || lv == "true" || lv == "yes");
+            }
+            const auto& catalog = getSystemFonts(refresh);
+
+            boost::json::array fonts_arr;
+            for (const auto& f : catalog)
+            {
+                if (!filter_q.empty())
+                {
+                    if (toLowerAscii(f.name).find(filter_q) == std::string::npos
+                        && toLowerAscii(f.file).find(filter_q) == std::string::npos)
+                    {
+                        continue;
+                    }
+                }
+                boost::json::object item;
+                item["name"] = f.name;
+                item["file"] = f.file;
+                item["path"] = f.path;
+                fonts_arr.push_back(std::move(item));
+            }
+
+            boost::json::array sizes_arr = { "small", "medium", "large", "xlarge", "huge" };
+            boost::json::object presets_obj;
+            presets_obj["small"]  = 11;
+            presets_obj["medium"] = 14;
+            presets_obj["large"]  = 18;
+            presets_obj["xlarge"] = 24;
+            presets_obj["huge"]   = 30;
+
+            boost::json::object current_obj;
+            {
+                std::lock_guard<std::mutex> lock(gStore.mutex);
+                current_obj["font_size"]   = gStore.fontSize;
+                current_obj["font_family"] = gStore.fontFamily;
+                current_obj["font_path"]   = gStore.fontPath;
+            }
+
+            boost::json::object resp;
+            resp["ok"]           = true;
+            resp["count"]        = static_cast<std::uint64_t>(fonts_arr.size());
+            resp["sizes"]        = std::move(sizes_arr);
+            resp["size_presets"] = std::move(presets_obj);
+            resp["current"]      = std::move(current_obj);
+            resp["fonts"]        = std::move(fonts_arr);
             sendHttpResponse(client, 200, "OK", boost::json::serialize(resp));
             closeSock(client);
             return;
@@ -1440,6 +1900,63 @@ namespace
             }
             const boost::json::object& obj = doc.as_object();
 
+            std::string next_font_size;
+            bool has_font_size = false;
+            if (const boost::json::value* v = obj.if_contains("font_size"); v != nullptr)
+            {
+                if (!parseFontSizeSpec(*v, next_font_size))
+                {
+                    sendHttpResponse(client, 400, "Bad Request",
+                        "{\"ok\":false,\"error\":\"Invalid font_size (use small, medium, large, xlarge, huge, or a size 6-72)\"}");
+                    closeSock(client);
+                    return;
+                }
+                has_font_size = true;
+            }
+
+            std::string next_font_family;
+            std::string next_font_path;
+            bool has_font_spec = false;
+            const boost::json::value* fam_v  = obj.if_contains("font_family");
+            if (!fam_v) fam_v = obj.if_contains("font");
+            const boost::json::value* path_v = obj.if_contains("font_path");
+            if (fam_v || path_v)
+            {
+                std::string req_fam;
+                std::string req_path;
+                if (fam_v)
+                {
+                    if (!fam_v->is_string())
+                    {
+                        sendHttpResponse(client, 400, "Bad Request", "{\"ok\":false,\"error\":\"font_family must be a string\"}");
+                        closeSock(client);
+                        return;
+                    }
+                    req_fam = std::string(fam_v->as_string());
+                }
+                if (path_v)
+                {
+                    if (!path_v->is_string())
+                    {
+                        sendHttpResponse(client, 400, "Bad Request", "{\"ok\":false,\"error\":\"font_path must be a string\"}");
+                        closeSock(client);
+                        return;
+                    }
+                    req_path = std::string(path_v->as_string());
+                }
+                std::string ferr;
+                if (!resolveSystemFontRequest(req_fam, req_path, next_font_family, next_font_path, ferr))
+                {
+                    boost::json::object eresp;
+                    eresp["ok"]    = false;
+                    eresp["error"] = ferr;
+                    sendHttpResponse(client, 400, "Bad Request", boost::json::serialize(eresp));
+                    closeSock(client);
+                    return;
+                }
+                has_font_spec = true;
+            }
+
             boost::json::object resp;
             {
                 std::lock_guard<std::mutex> lock(gStore.mutex);
@@ -1472,14 +1989,16 @@ namespace
                     gStore.pendingClickThrough    = v->as_bool();
                     gStore.hasPendingClickThrough = true;
                 }
-                if (const boost::json::value* v = obj.if_contains("font_size"); v && v->is_string())
+                if (has_font_size)
                 {
-                    const std::string fs = toLowerAscii(std::string(v->as_string()));
-                    if (fs == "small" || fs == "medium" || fs == "large")
-                    {
-                        gStore.fontSize = fs;
-                        dirty = true;
-                    }
+                    gStore.fontSize = next_font_size;
+                    dirty = true;
+                }
+                if (has_font_spec)
+                {
+                    gStore.fontFamily = next_font_family;
+                    gStore.fontPath   = next_font_path;
+                    dirty = true;
                 }
                 if (const std::string f = toLowerAscii(jsonStr(obj, "image_fit")); validFit(f))
                 {
@@ -1622,13 +2141,6 @@ namespace
 #if LL_WINDOWS
         WSACleanup();
 #endif
-    }
-
-    const LLFontGL* resolveFont(const std::string& font_size)
-    {
-        if (font_size == "small") return LLFontGL::getFontSansSerifSmall();
-        if (font_size == "large") return LLFontGL::getFontSansSerifBig();
-        return LLFontGL::getFontSansSerif();
     }
 
     void startWithConfig(bool enabled, U32 port)
@@ -1806,8 +2318,50 @@ SLFloaterExternalOverlay::SLFloaterExternalOverlay(const LLSD& key)
 
 SLFloaterExternalOverlay::~SLFloaterExternalOverlay()
 {
+    if (mOutputEditor)
+    {
+        mOutputEditor->clear();
+    }
     mPinnedTexture = nullptr;
     mInlineTextures.clear();
+    mCustomFonts.clear();
+}
+
+const LLFontGL* SLFloaterExternalOverlay::resolveOverlayFont(const std::string& font_size, const std::string& font_path)
+{
+    if (mFontResGen != LLFontGL::sResolutionGeneration)
+    {
+        mCustomFonts.clear();
+        mFontResGen = LLFontGL::sResolutionGeneration;
+    }
+
+    const F32 pt = fontSizeToPoints(font_size);
+
+    auto fallback_builtin = [&]() -> const LLFontGL*
+    {
+        if (pt >= 15.0f) return LLFontGL::getFontSansSerifHuge();
+        if (pt >= 10.0f) return LLFontGL::getFontSansSerifBig();
+        if (pt >= 8.4f)  return LLFontGL::getFontSansSerif();
+        return LLFontGL::getFontSansSerifSmall();
+    };
+
+    const std::string target_path = font_path.empty() ? (LLFontGL::getFontPathLocal() + "DejaVuSans.ttf") : font_path;
+    const std::string key = target_path + "|" + std::to_string(ll_round(pt * 10.0f));
+    if (auto it = mCustomFonts.find(key); it != mCustomFonts.end() && it->second)
+    {
+        return it->second.get();
+    }
+
+    auto custom = std::make_unique<LLFontGL>();
+    if (!custom->loadFace(target_path, pt, LLFontGL::sVertDPI, LLFontGL::sHorizDPI, false, 0))
+    {
+        LL_WARNS("ExternalOverlay") << "Failed to load overlay font: " << target_path << LL_ENDL;
+        return fallback_builtin();
+    }
+    custom->generateASCIIglyphs();
+    const LLFontGL* raw_ptr = custom.get();
+    mCustomFonts[key] = std::move(custom);
+    return raw_ptr;
 }
 
 bool SLFloaterExternalOverlay::postBuild()
@@ -2291,6 +2845,7 @@ void SLFloaterExternalOverlay::syncFromStore(bool force)
     U64 img_rev = 0;
     std::string title;
     std::string font_size;
+    std::string font_path;
     std::deque<OverlayEntry> snapshot;
     LLPointer<LLImageRaw> pinned_raw;
     S32 pinned_w = 0;
@@ -2315,6 +2870,7 @@ void SLFloaterExternalOverlay::syncFromStore(bool force)
         {
             title     = gStore.title;
             font_size = gStore.fontSize;
+            font_path = gStore.fontPath;
             snapshot  = gStore.entries;
         }
         if (need_image)
@@ -2383,7 +2939,7 @@ void SLFloaterExternalOverlay::syncFromStore(bool force)
             const bool stick_to_end = mOutputEditor->scrolledToEnd() || mOutputEditor->getLength() == 0;
             mOutputEditor->clear();
 
-            const LLFontGL* font = resolveFont(font_size);
+            const LLFontGL* font = resolveOverlayFont(font_size, font_path);
 
             if (snapshot.empty())
             {

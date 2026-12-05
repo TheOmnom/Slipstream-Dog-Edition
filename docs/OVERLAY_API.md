@@ -48,6 +48,8 @@ Returns server state, window visibility, opacity, click-through state, current r
   "click_through": false,
   "title": "External Overlay",
   "font_size": "medium",
+  "font_family": "",
+  "font_path": "",
   "line_count": 3,
   "max_lines": 200,
   "revision": 4,
@@ -159,7 +161,38 @@ Send raw image bytes in the body and pass options as query parameters:
 
 Clears all entries **and** any pinned image.
 
-### 8. Configure Overlay — `POST /api/v1/config` *(alias: `/config`)*
+### 8. List Available System Fonts — `GET /api/v1/fonts` *(alias: `/fonts`)*
+
+Enumerates installed `.ttf`, `.otf`, and `.ttc` system fonts (plus Windows HKLM/HKCU font registry names), along with supported preset sizes and current overlay font settings.
+
+- Optional query parameters:
+  - `q` — case-insensitive substring filter on font `name` or `file` (e.g. `GET /api/v1/fonts?q=segoe`).
+  - `refresh=1` — rescan system font folders if new fonts were installed while Slipstream was open.
+
+```json
+{
+  "ok": true,
+  "count": 214,
+  "sizes": ["small", "medium", "large", "xlarge", "huge"],
+  "size_presets": {
+    "small": 11,
+    "medium": 14,
+    "large": 18,
+    "xlarge": 24,
+    "huge": 30
+  },
+  "current": {
+    "font_size": "medium",
+    "font_family": "",
+    "font_path": ""
+  },
+  "fonts": [
+    { "name": "Consolas", "file": "consola.ttf", "path": "C:/Windows/Fonts/consola.ttf" }
+  ]
+}
+```
+
+### 9. Configure Overlay — `POST /api/v1/config` *(alias: `/config`)*
 
 Updates overlay settings dynamically (all fields optional):
 
@@ -170,13 +203,25 @@ Updates overlay settings dynamically (all fields optional):
   "max_lines": 150,
   "visible": true,
   "click_through": false,
-  "font_size": "medium",
+  "font_size": "xlarge",
+  "font_family": "Segoe UI",
   "image_fit": "contain",
   "image_position": "top",
   "image_alpha": 1.0
 }
 ```
-Valid `font_size` values: `"small"`, `"medium"`, `"large"`.
+- **`font_size`** — supports the 5 named presets matching standard subtitle UIs:
+  - `"small"` (`11`), `"medium"` (`14`), `"large"` (`18`), `"xlarge"` / `"x-large"` (`24`), `"huge"` (`30`)
+  - Presets with labels like `"X-Large (24)"` or `"Huge (30)"` are also accepted, as well as any custom size `6`–`72` (bare number / `"24px"`, or explicit points `"18pt"`).
+- **`font_family`** *(alias: `"font"`)* — any installed system font family name returned by `GET /api/v1/fonts` (e.g. `"Segoe UI"`, `"Consolas"`, `"Arial"`, `"Meiryo"`). Pass `""` or `"default"` to revert to Slipstream's built-in font.
+- **`font_path`** — optional explicit path to a `.ttf`, `.otf`, or `.ttc` file on disk (overrides `font_family`). Returns HTTP `400` if the requested font or file is not found.
+
+**Font & Size Example (`curl`):**
+```bash
+curl -X POST http://127.0.0.1:47621/api/v1/config \
+  -H "Content-Type: application/json" \
+  -d "{\"font_family\":\"Segoe UI\",\"font_size\":\"xlarge\"}"
+```
 
 ---
 

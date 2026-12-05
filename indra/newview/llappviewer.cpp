@@ -5806,7 +5806,7 @@ static bool initVulkanForRealUI()
         LLVulkanContext& vk = LLVulkanContext::instance();
         const bool integrated = vk.isIntegratedGPU();
         const bool hw_rt = vk.supportsHardwareRayTracing();
-        const U32 vram_gb = (U32)(gGPUInfo.mVRAM / 1024);
+        const U32 vram_gb = (U32)((gGPUInfo.mVRAM + 512) / 1024);
         EGPUClass cls;
         if (integrated)          cls = vram_gb >= 4 ? GPU_CLASS_1 : GPU_CLASS_0;
         else if (!hw_rt)         cls = vram_gb >= 8 ? GPU_CLASS_3

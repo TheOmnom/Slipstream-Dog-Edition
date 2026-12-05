@@ -78,6 +78,8 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         r"skins\default\xui\en\floater_fs_ao.xml",
         r"skins\default\xui\en\floater_sl_viewer_import.xml",
         r"skins\default\xui\en\floater_external_overlay.xml",
+        r"skins\default\xui\en\floater_object_brush.xml",
+        r"app_settings\settings_per_account.xml",
     ]
 
     if backup_dir is not None:
@@ -126,6 +128,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         "floater_fs_ao.xml",
         "floater_sl_viewer_import.xml",
         "floater_external_overlay.xml",
+        "floater_object_brush.xml",
     ):
         src_xui = REPO_ROOT / "indra" / "newview" / "skins" / "default" / "xui" / "en" / xui_name
         dst_xui = install_dir / "skins" / "default" / "xui" / "en" / xui_name
@@ -191,6 +194,23 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
             raise RuntimeError("Missing </commands> in commands.xml")
         txt = txt.replace("</commands>", block + "</commands>", 1)
         cmd_changed = True
+    if 'name="object_brush"' not in txt:
+        block = (
+            '  <command name="object_brush"\n'
+            '           available_in_toybox="true"\n'
+            '           icon="Command_ObjectBrush_Icon"\n'
+            '           label_ref="Command_ObjectBrush_Label"\n'
+            '           tooltip_ref="Command_ObjectBrush_Tooltip"\n'
+            '           execute_function="Floater.ToggleOrBringToFront"\n'
+            '           execute_parameters="object_brush"\n'
+            '           is_running_function="Floater.IsOpen"\n'
+            '           is_running_parameters="object_brush"\n'
+            '           />\n'
+        )
+        if "</commands>" not in txt:
+            raise RuntimeError("Missing </commands> in commands.xml")
+        txt = txt.replace("</commands>", block + "</commands>", 1)
+        cmd_changed = True
     if cmd_changed:
         p.write_text(txt, encoding="utf-8")
         print("[2] Updated app_settings/commands.xml")
@@ -212,6 +232,13 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
             m = re.search(r'(  <texture name="Command_FishingSpy_Icon"[^\n]*\n)', txt)
             if not m:
                 raise RuntimeError(f"Command_FishingSpy_Icon anchor not found in {rel}")
+            txt = txt[: m.end()] + line_ins + txt[m.end() :]
+            tex_changed = True
+        if 'name="Command_ObjectBrush_Icon"' not in txt:
+            line_ins = '  <texture name="Command_ObjectBrush_Icon"     file_name="toolbar_icons/script.png"    preload="true" vector_file="phosphor/paint-brush.svg" vector_color="IconColor" vector_box="0.056,0.056,0.944,0.944" />\n'
+            m = re.search(r'(  <texture name="Command_ExternalOverlay_Icon"[^\n]*\n)', txt)
+            if not m:
+                raise RuntimeError(f"Command_ExternalOverlay_Icon anchor not found in {rel}")
             txt = txt[: m.end()] + line_ins + txt[m.end() :]
             tex_changed = True
         if tex_changed:
@@ -240,6 +267,16 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         anchor = '  <string name="Command_FishingSpy_Tooltip">Toggle [N-O] Fishing Spy (auto-triggers Ctrl+N on Cast and Ctrl+X on Reel)</string>\n'
         if anchor not in txt:
             raise RuntimeError("Command_FishingSpy_Tooltip anchor not found in strings.xml")
+        txt = txt.replace(anchor, anchor + ins, 1)
+        str_changed = True
+    if 'name="Command_ObjectBrush_Label"' not in txt:
+        ins = (
+            '  <string name="Command_ObjectBrush_Label">Object Brush</string>\n'
+            '  <string name="Command_ObjectBrush_Tooltip">Toggle Object / Foliage Brush Mode and open brush settings</string>\n'
+        )
+        anchor = '  <string name="Command_ExternalOverlay_Tooltip">Open or close the External API Overlay window</string>\n'
+        if anchor not in txt:
+            raise RuntimeError("Command_ExternalOverlay_Tooltip anchor not found in strings.xml")
         txt = txt.replace(anchor, anchor + ins, 1)
         str_changed = True
     about_header = (
@@ -328,6 +365,23 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
             '         function="Floater.ToggleOrBringToFront"\n'
             '         parameter="external_overlay" />\n'
             '      </menu_item_check>\n',
+            txt,
+            flags=re.DOTALL,
+        )
+    if 'name="Object Brush"' not in txt:
+        txt = re.sub(
+            r'(<menu_item_check\b[^>]*\bname="Show Build Tools"[^>]*>.*?</menu_item_check>\n)',
+            r'\1'
+            '       <menu_item_check\n'
+            '         label="Object Brush..."\n'
+            '         name="Object Brush">\n'
+            '            <menu_item_check.on_check\n'
+            '             function="Floater.IsOpen"\n'
+            '             parameter="object_brush" />\n'
+            '            <menu_item_check.on_click\n'
+            '             function="Floater.ToggleOrBringToFront"\n'
+            '             parameter="object_brush" />\n'
+            '       </menu_item_check>\n',
             txt,
             flags=re.DOTALL,
         )
@@ -582,6 +636,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
     txt = set_setting_value(txt, "PluginInstancesCPULimit", "real", "0.0")
     txt = set_setting_value(txt, "PluginInstancesLow", "integer", "8")
     txt = set_setting_value(txt, "PluginInstancesNormal", "integer", "8")
+    txt = set_setting_value(txt, "RenderVKProjStochasticAdaptiveHistory", "integer", "0")
     txt = set_setting_value(txt, "PluginInstancesTotal", "integer", "16")
     txt = set_setting_value(txt, "UpdateCheckURLRelease", "string", DOG_FEED_URL)
     txt = set_setting_value(txt, "UpdateCheckURLBeta", "string", DOG_FEED_URL)
@@ -603,6 +658,16 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         ("SlipstreamExternalOverlayClickThrough", "Pass clicks and scroll through the External Overlay window (the Click-through checkbox stays interactive).", "Boolean", "integer", "0"),
         ("SlipstreamExternalOverlayMaxLines", "Maximum buffered entries retained in the External Overlay window.", "U32", "integer", "200"),
         ("SlipstreamExternalOverlayRect", "Saved fallback window rectangle (left, top, right, bottom) for the External Overlay window.", "Rect", "array", "\n        <integer>0</integer>\n        <integer>0</integer>\n        <integer>0</integer>\n        <integer>0</integer>\n      "),
+        ("SlipstreamObjectBrushRadius", "Radius in meters of the Object / Foliage Brush placement circle.", "F32", "real", "6.0"),
+        ("SlipstreamObjectBrushDensity", "Objects scattered per click or drag step in Object Brush Mode.", "S32", "integer", "3"),
+        ("SlipstreamObjectBrushMinSpacing", "Minimum horizontal distance in meters between brush-placed objects.", "F32", "real", "2.0"),
+        ("SlipstreamObjectBrushOrderMode", "Palette selection order (0=Weighted Random, 1=Balanced Shuffle, 2=Sequential).", "S32", "integer", "1"),
+        ("SlipstreamObjectBrushRandomYaw", "Randomize Z rotation (0-360 deg) of newly placed brush objects.", "Boolean", "integer", "1"),
+        ("SlipstreamObjectBrushScaleJitter", "Random uniform scale variation (+/-%) applied to brush-placed objects.", "F32", "real", "15.0"),
+        ("SlipstreamObjectBrushSinkZ", "Vertical sink offset in meters applied after rezzing to ground trunks on slopes.", "F32", "real", "0.05"),
+        ("SlipstreamObjectBrushPaintOnObjects", "Raycast onto mesh/prim surfaces instead of terrain only when painting objects.", "Boolean", "integer", "0"),
+        ("SlipstreamObjectBrushAlignToSlope", "Align placed object upright axis to ground or surface normal.", "Boolean", "integer", "0"),
+        ("SlipstreamObjectBrushReserveLI", "Safety Land Impact buffer; brush painting stops when parcel free LI drops to or below this value.", "S32", "integer", "10"),
     ]
     to_add = []
     for key, comment, typ, vtag, val in custom_defs:
@@ -627,6 +692,33 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         txt = txt[: tail_m.start()] + "".join(to_add) + txt[tail_m.start() :]
         print(f"[12] Inserted {len(to_add)} custom settings into app_settings/settings.xml")
     p.write_text(txt, encoding="utf-8")
+
+    # 12b. app_settings\settings_per_account.xml
+    p_pa = install_dir / r"app_settings\settings_per_account.xml"
+    if p_pa.exists():
+        txt_pa = p_pa.read_text(encoding="utf-8")
+        if "<key>SlipstreamObjectBrushPalette</key>" not in txt_pa:
+            pa_block = (
+                "\n  <key>SlipstreamObjectBrushPalette</key>\n"
+                "  <map>\n"
+                "      <key>Comment</key>\n"
+                "      <string>Saved per-account Object Brush palette entries (item_uuid:weight comma list).</string>\n"
+                "      <key>HideFromEditor</key>\n"
+                "      <integer>1</integer>\n"
+                "      <key>Persist</key>\n"
+                "      <integer>1</integer>\n"
+                "      <key>Type</key>\n"
+                "      <string>String</string>\n"
+                "      <key>Value</key>\n"
+                "      <string />\n"
+                "  </map>"
+            )
+            tail_m = re.search(r"(\s*</map>\s*</llsd>\s*)$", txt_pa)
+            if not tail_m:
+                raise RuntimeError("Closing </map></llsd> not found in settings_per_account.xml")
+            txt_pa = txt_pa[: tail_m.start()] + pa_block + txt_pa[tail_m.start() :]
+            p_pa.write_text(txt_pa, encoding="utf-8")
+            print("[12b] Added SlipstreamObjectBrushPalette to settings_per_account.xml")
 
     # Validate XML well-formedness across every touched XML file
     for rel in rels:

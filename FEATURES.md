@@ -119,4 +119,4 @@ Resizable in-viewer overlay window designed for external tools (such as realtime
 
 - **Dockable toolbar button:** Add **Overlay** to any dock from **Toolbar Buttons** (or open from **Avatar -> External Overlay...** / **Preferences -> Extras**).
 - **Controls:** Adjustable bottom **Opacity** slider, **Clear** button, and a **Click-through** checkbox that lets clicks and scroll pass straight into the 3D world while keeping the checkbox itself clickable.
-- **Images & Text:** Supports colored/prefixed scrolling text, live in-place line updates (`/update`), inline images (`image_base64` / `image_path`), and a resizable pinned image slot (`POST /api/v1/image`, PNG/JPEG/WebP/GIF/BMP/TGA).
+- **Images, Text & Fonts:** Supports colored/prefixed scrolling text, live in-place line updates (`/update`), inline images (`image_base64` / `image_path`), a resizable pinned image slot (`POST /api/v1/image`), 5 preset font sizes (`small`, `medium`, `large`, `xlarge`, `huge` + custom sizes), and OS system fonts (`font_family` / `font_path`, `GET /api/v1/fonts`).

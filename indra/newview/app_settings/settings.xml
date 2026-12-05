@@ -22961,13 +22961,13 @@ newui:upload</string></map>
   <key>RenderVKProjStochasticAdaptiveHistory</key>
   <map>
     <key>Comment</key>
-    <string>A/B for RenderVKProjStochasticAdaptive: 1 (default) = where a texel took the adaptive extra passes while its moving-caster countdown runs, the denoiser keeps RenderVKRTShadowDynamicMaxHistory / (1 + RenderVKProjStochasticAdaptive) frames of history instead of RenderVKRTShadowDynamicMaxHistory (at least 1) -- about the same samples as before, a shorter trail behind a moving avatar. 0 = the history rules as before. No effect while RenderVKProjStochasticAdaptive is 0. Nonpersistent.</string>
+    <string>A/B for RenderVKProjStochasticAdaptive: 1 = where a texel took the adaptive extra passes while its moving-caster countdown runs, the denoiser keeps RenderVKRTShadowDynamicMaxHistory / (1 + RenderVKProjStochasticAdaptive) frames of history instead of RenderVKRTShadowDynamicMaxHistory (at least 1) -- about the same samples as before, a shorter trail behind a moving avatar. 0 (default) = the history rules as before (avoids per-8x8-tile history discontinuities on moving geometry). No effect while RenderVKProjStochasticAdaptive is 0. Nonpersistent.</string>
     <key>Persist</key>
     <integer>0</integer>
     <key>Type</key>
     <string>U32</string>
     <key>Value</key>
-    <integer>1</integer>
+    <integer>0</integer>
   </map>
   <key>RenderVKProjStochasticAdaptiveSamples</key>
   <map>
@@ -39510,6 +39510,116 @@ newui:upload</string></map>
         <integer>0</integer>
         <integer>0</integer>
       </array>
+    </map>
+    <key>SlipstreamObjectBrushRadius</key>
+    <map>
+      <key>Comment</key>
+      <string>Radius in meters of the Object / Foliage Brush placement circle.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>F32</string>
+      <key>Value</key>
+      <real>6.0</real>
+    </map>
+    <key>SlipstreamObjectBrushDensity</key>
+    <map>
+      <key>Comment</key>
+      <string>Objects scattered per click or drag step in Object Brush Mode.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>S32</string>
+      <key>Value</key>
+      <integer>3</integer>
+    </map>
+    <key>SlipstreamObjectBrushMinSpacing</key>
+    <map>
+      <key>Comment</key>
+      <string>Minimum horizontal distance in meters between brush-placed objects.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>F32</string>
+      <key>Value</key>
+      <real>2.0</real>
+    </map>
+    <key>SlipstreamObjectBrushOrderMode</key>
+    <map>
+      <key>Comment</key>
+      <string>Palette selection order (0=Weighted Random, 1=Balanced Shuffle, 2=Sequential).</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>S32</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
+    <key>SlipstreamObjectBrushRandomYaw</key>
+    <map>
+      <key>Comment</key>
+      <string>Randomize Z rotation (0-360 deg) of newly placed brush objects.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
+    <key>SlipstreamObjectBrushScaleJitter</key>
+    <map>
+      <key>Comment</key>
+      <string>Random uniform scale variation (+/-%) applied to brush-placed objects.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>F32</string>
+      <key>Value</key>
+      <real>15.0</real>
+    </map>
+    <key>SlipstreamObjectBrushSinkZ</key>
+    <map>
+      <key>Comment</key>
+      <string>Vertical sink offset in meters applied after rezzing to ground trunks on slopes.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>F32</string>
+      <key>Value</key>
+      <real>0.05</real>
+    </map>
+    <key>SlipstreamObjectBrushPaintOnObjects</key>
+    <map>
+      <key>Comment</key>
+      <string>Raycast onto mesh/prim surfaces instead of terrain only when painting objects.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>SlipstreamObjectBrushAlignToSlope</key>
+    <map>
+      <key>Comment</key>
+      <string>Align placed object upright axis to ground or surface normal.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>SlipstreamObjectBrushReserveLI</key>
+    <map>
+      <key>Comment</key>
+      <string>Safety Land Impact buffer; brush painting stops when parcel free LI drops to or below this value.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>S32</string>
+      <key>Value</key>
+      <integer>10</integer>
     </map>
 </map>
 </llsd>
