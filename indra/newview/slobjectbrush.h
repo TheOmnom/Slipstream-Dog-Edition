@@ -106,6 +106,7 @@ private:
         bool       mOnSurface    = false;
         bool       mAllowObjects = false;
         LLVector3  mTargetNormal = LLVector3::z_axis;
+        F64        mFetchWaitStart = 0.0;
     };
 
     struct InFlightRez

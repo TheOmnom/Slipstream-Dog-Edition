@@ -15,6 +15,7 @@
 #include "llfloaterreg.h"
 #include "llinventoryfunctions.h"
 #include "llinventorymodel.h"
+#include "llinventorymodelbackgroundfetch.h"
 #include "llkeyboard.h"
 #include "llparcel.h"
 #include "llpermissions.h"
@@ -38,6 +39,7 @@
 #include "llviewerwindow.h"
 #include "llworld.h"
 #include "message.h"
+#include "pipeline.h"
 #include "rlvhandler.h"
 
 #include <algorithm>
@@ -54,6 +56,18 @@ constexpr size_t kMaxUndoStrokes          = 20;
 constexpr F32    kMinRezIntervalSec       = 0.085f;
 constexpr F64    kInFlightExpireSec       = 6.0;
 constexpr S32    kRingSegments            = 64;
+constexpr F64    kMaxRezDistanceMeters    = 63.0;
+
+F64 computeSurfaceTangentDeltaZ(F64 dx, F64 dy, const LLVector3& normal, F64 max_abs_dz)
+{
+    if (normal.mV[VZ] <= 0.35f)
+        return 0.0;
+
+    const F64 dz = -(static_cast<F64>(normal.mV[VX]) * dx +
+                     static_cast<F64>(normal.mV[VY]) * dy) /
+                   static_cast<F64>(normal.mV[VZ]);
+    return llclamp(dz, -max_abs_dz, max_abs_dz);
+}
 } // namespace
 
 // ============================================================================
@@ -205,6 +219,10 @@ bool SLToolObjectBrush::addInventoryItem(const LLUUID& item_id, std::string& out
     added.mName   = item->getName();
     added.mWeight = 1;
     mPalette.push_back(added);
+    if (!item->isFinished())
+    {
+        LLInventoryModelBackgroundFetch::instance().scheduleItemFetch(canonical_id, true);
+    }
     mShuffleBag.clear();
     savePaletteToSettings();
 
@@ -265,6 +283,10 @@ void SLToolObjectBrush::addInventoryCategory(const LLUUID& cat_id, S32& out_adde
         added.mName   = item->getName();
         added.mWeight = 1;
         mPalette.push_back(added);
+        if (!item->isFinished())
+        {
+            LLInventoryModelBackgroundFetch::instance().scheduleItemFetch(canonical_id, true);
+        }
         ++out_added;
     }
 
@@ -360,6 +382,14 @@ void SLToolObjectBrush::loadPaletteFromSettings()
         entry.mName   = item->getName();
         entry.mWeight = weight;
         mPalette.push_back(entry);
+        if (!item->isFinished())
+        {
+            LLInventoryModelBackgroundFetch::instance().scheduleItemFetch(id, true);
+            if (item->getParentUUID().notNull())
+            {
+                LLInventoryModelBackgroundFetch::instance().scheduleFolderFetch(item->getParentUUID(), false);
+            }
+        }
     }
     if (mPalette.empty())
     {
@@ -500,38 +530,63 @@ bool SLToolObjectBrush::updateHoverRaycast(S32 x, S32 y)
         return false;
 
     const bool paint_on_objects = gSavedSettings.getBOOL("SlipstreamObjectBrushPaintOnObjects");
-    if (paint_on_objects)
+    const bool pick_transparent = gSavedSettings.getBOOL("SelectInvisibleObjects") || LLPipeline::sShowDebugAlpha;
+    LLVector4a hit_agent;
+    LLVector4a hit_normal;
+    hit_agent.clear();
+    hit_normal.clear();
+    LLViewerObject* hit_obj = gViewerWindow->cursorIntersect(
+        x, y, 512.f, nullptr, -1, pick_transparent, false, true, false,
+        nullptr, nullptr, nullptr, &hit_agent, nullptr, &hit_normal);
+    if (hit_obj && !hit_obj->isDead() && !hit_obj->isHUDAttachment() && !hit_obj->isAvatar()
+        && !hit_obj->isAttachment() && hit_obj->getPCode() == LL_PCODE_VOLUME
+        && std::isfinite(hit_agent[0]) && std::isfinite(hit_agent[1]) && std::isfinite(hit_agent[2]))
     {
-        LLVector4a hit_agent;
-        LLVector4a hit_normal;
-        hit_agent.clear();
-        hit_normal.clear();
-        LLViewerObject* hit_obj = gViewerWindow->cursorIntersect(
-            x, y, 256.f, nullptr, -1, false, false, true, false,
-            nullptr, nullptr, nullptr, &hit_agent, nullptr, &hit_normal);
-        if (hit_obj && !hit_obj->isDead() && !hit_obj->isHUDAttachment() && !hit_obj->isAvatar()
-            && !hit_obj->isAttachment() && hit_obj->getPCode() == LL_PCODE_VOLUME)
+        if (!paint_on_objects)
         {
-            const LLVector3 agent_pos(hit_agent[0], hit_agent[1], hit_agent[2]);
-            mHoverPosGlobal   = gAgent.getPosGlobalFromAgent(agent_pos);
-            mHoverTargetObjID = hit_obj->getID();
-            mHoverOnSurface   = true;
-            LLVector3 nrm(hit_normal[0], hit_normal[1], hit_normal[2]);
-            if (nrm.magVecSquared() > 0.0001f)
+            // Terrain-only mode: do not paint onto or punch through onto ground beneath
+            // prims and meshes when hovering over an object surface.
+            if (mFeedbackMsg.empty() || mFeedbackMsg.rfind("Terrain-only:", 0) == 0)
             {
-                nrm.normVec();
-                if (nrm.mV[VZ] < 0.f)
-                    nrm = -nrm;
-                mHoverNormal = nrm;
+                mFeedbackMsg = "Terrain-only: skipped prim / mesh surface.";
             }
-            mHasHoverPos = true;
-            return true;
+            return false;
         }
+
+        const LLVector3 agent_pos(hit_agent[0], hit_agent[1], hit_agent[2]);
+        mHoverPosGlobal   = gAgent.getPosGlobalFromAgent(agent_pos);
+        mHoverTargetObjID = hit_obj->getID();
+        mHoverOnSurface   = true;
+        LLVector3 nrm(hit_normal[0], hit_normal[1], hit_normal[2]);
+        if (nrm.magVecSquared() > 0.0001f)
+        {
+            nrm.normVec();
+            if (nrm.mV[VZ] < 0.f)
+                nrm = -nrm;
+            mHoverNormal = nrm;
+        }
+        if (mFeedbackMsg.rfind("Terrain-only:", 0) == 0)
+        {
+            mFeedbackMsg.clear();
+        }
+        mHasHoverPos = true;
+        return true;
     }
 
     LLVector3d land_pos;
     if (gViewerWindow->mousePointOnLandGlobal(x, y, &land_pos))
     {
+        if (paint_on_objects &&
+            dist_vec_squared(gAgent.getPositionGlobal(), land_pos) > kMaxRezDistanceMeters * kMaxRezDistanceMeters)
+        {
+            // When painting on objects inside a high-altitude skybox, never snap through gaps
+            // down to distant terrain kilometers below (which always fails server rez distance checks).
+            return false;
+        }
+        if (mFeedbackMsg.rfind("Terrain-only:", 0) == 0)
+        {
+            mFeedbackMsg.clear();
+        }
         mHoverPosGlobal = land_pos;
         mHoverNormal = LLWorld::getInstance()->resolveLandNormalGlobal(land_pos);
         if (mHoverNormal.magVecSquared() > 0.0001f)
@@ -570,6 +625,24 @@ bool SLToolObjectBrush::checkBuildAndParcelQuota(const LLVector3d& pos_global, s
     if (!regionp)
     {
         out_reason = "Cursor is outside a loaded region.";
+        return false;
+    }
+
+    const LLVector3 pos_region = regionp->getPosRegionFromGlobal(pos_global);
+    if (!pos_region.isFinite() ||
+        pos_region.mV[VX] < 0.05f || pos_region.mV[VX] > 255.95f ||
+        pos_region.mV[VY] < 0.05f || pos_region.mV[VY] > 255.95f ||
+        pos_region.mV[VZ] < 0.0f  || pos_region.mV[VZ] > 4095.5f)
+    {
+        out_reason = "Target position is outside region build bounds.";
+        return false;
+    }
+
+    const F64 dist_sq = dist_vec_squared(gAgent.getPositionGlobal(), pos_global);
+    if (dist_sq > kMaxRezDistanceMeters * kMaxRezDistanceMeters)
+    {
+        out_reason = llformat("Target is too far to rez (%.0f m > %.0f m max).",
+                              std::sqrt(dist_sq), kMaxRezDistanceMeters);
         return false;
     }
 
@@ -768,7 +841,20 @@ void SLToolObjectBrush::stampBrushAt(const LLVector3d& center_global,
         }
         else
         {
-            candidate.mdV[VZ] = center_global.mdV[VZ];
+            const F64 d_x = candidate.mdV[VX] - center_global.mdV[VX];
+            const F64 d_y = candidate.mdV[VY] - center_global.mdV[VY];
+            candidate.mdV[VZ] = center_global.mdV[VZ] +
+                                computeSurfaceTangentDeltaZ(d_x, d_y, surface_normal, static_cast<F64>(radius));
+        }
+
+        candidate.mdV[VZ] = llclamp(candidate.mdV[VZ], 0.0, 4095.5);
+        const LLVector3 cand_region = pt_region->getPosRegionFromGlobal(candidate);
+        if (!cand_region.isFinite() ||
+            cand_region.mV[VX] < 0.05f || cand_region.mV[VX] > 255.95f ||
+            cand_region.mV[VY] < 0.05f || cand_region.mV[VY] > 255.95f ||
+            dist_vec_squared(gAgent.getPositionGlobal(), candidate) > kMaxRezDistanceMeters * kMaxRezDistanceMeters)
+        {
+            continue;
         }
 
         const S32 palette_idx = pickNextPaletteIndex();
@@ -778,7 +864,7 @@ void SLToolObjectBrush::stampBrushAt(const LLVector3d& center_global,
         PendingRez job;
         job.mStrokeId     = mActiveStrokeId;
         job.mItemID       = mPalette[palette_idx].mItemID;
-        job.mRayTargetID  = LLUUID::null;
+        job.mRayTargetID  = effective_on_surface ? target_obj_id : LLUUID::null;
         job.mPosGlobal    = candidate;
         job.mYawRadians   = random_yaw ? ll_frand(F_TWO_PI) : 0.f;
         job.mApplyYaw     = random_yaw;
@@ -828,11 +914,10 @@ void SLToolObjectBrush::processNextQueuedRez()
     if (mRezPaceTimer.getElapsedTimeF32() < kMinRezIntervalSec)
         return;
 
-    PendingRez job = mRezQueue.front();
-    mRezQueue.pop_front();
+    PendingRez& front_job = mRezQueue.front();
 
     std::string reason;
-    if (!checkBuildAndParcelQuota(job.mPosGlobal, reason))
+    if (!checkBuildAndParcelQuota(front_job.mPosGlobal, reason))
     {
         mFeedbackMsg = reason;
         mRezQueue.clear();
@@ -840,9 +925,52 @@ void SLToolObjectBrush::processNextQueuedRez()
         return;
     }
 
-    LLViewerInventoryItem* item = gInventory.getItem(job.mItemID);
-    if (!item || !item->isFinished())
+    LLViewerInventoryItem* item = gInventory.getItem(front_job.mItemID);
+    if (!item)
+    {
+        LL_WARNS("ObjectBrush") << "Skipping missing inventory item " << front_job.mItemID << LL_ENDL;
+        mFeedbackMsg = "Skipped missing palette item — try re-adding it from Inventory.";
+        mRezQueue.pop_front();
+        notifyFloaterChanged();
         return;
+    }
+
+    if (!item->isFinished())
+    {
+        // Saved palette items restored from local disk cache after relog have isFinished()==false
+        // until fetched from the server. Request the fetch and keep the job queued briefly
+        // instead of silently dropping it.
+        if (front_job.mFetchWaitStart <= 0.0)
+        {
+            front_job.mFetchWaitStart = now;
+            LLInventoryModelBackgroundFetch::instance().scheduleItemFetch(item->getUUID(), true);
+            if (item->getParentUUID().notNull())
+            {
+                LLInventoryModelBackgroundFetch::instance().scheduleFolderFetch(item->getParentUUID(), false);
+            }
+            LL_INFOS("ObjectBrush") << "Fetching cached inventory item '" << item->getName()
+                                    << "' (" << item->getUUID() << ") before rezzing" << LL_ENDL;
+            mFeedbackMsg = "Fetching '" + item->getName() + "' from inventory server...";
+            notifyFloaterChanged();
+        }
+        if ((now - front_job.mFetchWaitStart) < 8.0)
+        {
+            return;
+        }
+        LL_WARNS("ObjectBrush") << "Timed out waiting for inventory fetch of '" << item->getName()
+                                << "' (" << item->getUUID() << ")" << LL_ENDL;
+        mFeedbackMsg = "Timed out fetching '" + item->getName() + "' — open its folder in Inventory once.";
+        mRezQueue.pop_front();
+        notifyFloaterChanged();
+        return;
+    }
+
+    PendingRez job = front_job;
+    mRezQueue.pop_front();
+    if (mFeedbackMsg.rfind("Fetching '", 0) == 0)
+    {
+        mFeedbackMsg.clear();
+    }
 
     // Never allow a no-copy item to rez via brush even if modified externally.
     if (!item->getPermissions().allowCopyBy(gAgent.getID()))
@@ -856,29 +984,33 @@ void SLToolObjectBrush::processNextQueuedRez()
     if (!regionp)
         return;
 
-    const LLVector3 pos_region = regionp->getPosRegionFromGlobal(job.mPosGlobal);
-    const bool bypass_raycast = !job.mAllowObjects;
-    LLVector3 ray_start;
-    LLVector3 ray_end;
-    if (bypass_raycast)
-    {
-        // Terrain-only mode: bypass server physics raycast (matches dad3dRezObjectOnLand)
-        // so objects rez directly onto terrain without snapping onto overhead mesh/prims.
-        ray_start = pos_region + LLVector3(0.f, 0.f, 2.0f);
-        ray_end   = pos_region;
-    }
-    else
-    {
-        // Terrain + mesh/prims mode: let the sim raycast hit mesh, prims, or terrain cleanly.
-        const F32 half_span = job.mOnSurface ? 2.5f : 4.0f;
-        ray_start = pos_region + LLVector3(0.f, 0.f, half_span);
-        ray_end   = pos_region - LLVector3(0.f, 0.f, half_span);
-    }
+    LLVector3 pos_region = regionp->getPosRegionFromGlobal(job.mPosGlobal);
+    pos_region.mV[VX] = llclamp(pos_region.mV[VX], 0.1f, 255.9f);
+    pos_region.mV[VY] = llclamp(pos_region.mV[VY], 0.1f, 255.9f);
+    pos_region.mV[VZ] = llclamp(pos_region.mV[VZ], 0.0f, 4095.5f);
+
+    // Zero-length ray (RayStart == RayEnd == pos_region) with BypassRaycast=1 matches
+    // LibreMetaverse::RequestRezFromInventory and slchatcommand rezplat so the Second Life
+    // simulator places the object directly at pos_region without running a terrain/Havok
+    // raycast that fails inside high-altitude skyboxes ("failed to calculate rez position").
+    const LLVector3 ray_start = pos_region;
+    const LLVector3 ray_end   = pos_region;
 
     const LLUUID trash_id = gInventory.findCategoryUUIDForType(LLFolderType::FT_TRASH);
     const bool is_in_trash = gInventory.isObjectDescendentOf(item->getUUID(), trash_id);
     const LLUUID library_root = gInventory.getLibraryRootFolderID();
     const bool is_in_library = library_root.notNull() && gInventory.isObjectDescendentOf(item->getUUID(), library_root);
+
+    const LLVector3 agent_region = gAgent.getPositionAgent();
+    LL_INFOS("ObjectBrush")
+        << "RezObject item='" << item->getName()
+        << "' on_surface=" << (job.mOnSurface ? 1 : 0)
+        << " target=" << job.mRayTargetID
+        << " pos=(" << pos_region.mV[VX] << "," << pos_region.mV[VY] << "," << pos_region.mV[VZ] << ")"
+        << " agent=(" << agent_region.mV[VX] << "," << agent_region.mV[VY] << "," << agent_region.mV[VZ] << ")"
+        << " dist=" << dist_vec(gAgent.getPositionGlobal(), job.mPosGlobal)
+        << " bypass=1 ray_eq=1"
+        << LL_ENDL;
 
     LLMessageSystem* msg = gMessageSystem;
     msg->newMessageFast(_PREHASH_RezObject);
@@ -889,7 +1021,7 @@ void SLToolObjectBrush::processNextQueuedRez()
 
     msg->nextBlock("RezData");
     msg->addUUIDFast(_PREHASH_FromTaskID, LLUUID::null);
-    msg->addU8Fast(_PREHASH_BypassRaycast, static_cast<U8>(bypass_raycast ? 1 : 0));
+    msg->addU8Fast(_PREHASH_BypassRaycast, static_cast<U8>(1));
     msg->addVector3Fast(_PREHASH_RayStart, ray_start);
     msg->addVector3Fast(_PREHASH_RayEnd, ray_end);
     msg->addUUIDFast(_PREHASH_RayTargetID, LLUUID::null);
@@ -969,7 +1101,7 @@ void SLToolObjectBrush::onObjectCreated(LLViewerObject* objectp)
         const F64 dy = obj_global.mdV[VY] - it->mPosGlobal.mdV[VY];
         const F64 dz = std::abs(obj_global.mdV[VZ] - it->mPosGlobal.mdV[VZ]);
         const F64 horiz_sq = dx * dx + dy * dy;
-        if (horiz_sq < 2.25 && dz < 14.0 && horiz_sq < best_dist_sq)
+        if (horiz_sq < 2.25 && dz < 20.0 && horiz_sq < best_dist_sq)
         {
             best_dist_sq = horiz_sq;
             best_it = it;
@@ -981,6 +1113,13 @@ void SLToolObjectBrush::onObjectCreated(LLViewerObject* objectp)
 
     const InFlightRez spec = *best_it;
     mInFlightRezzes.erase(best_it);
+
+    LL_INFOS("ObjectBrush")
+        << "Created obj=" << objectp->getID()
+        << " created_z=" << obj_global.mdV[VZ]
+        << " requested_z=" << spec.mPosGlobal.mdV[VZ]
+        << " dz=" << (obj_global.mdV[VZ] - spec.mPosGlobal.mdV[VZ])
+        << LL_ENDL;
 
     PlacedObjectRef ref;
     ref.mObjectID     = objectp->getID();
@@ -1193,12 +1332,18 @@ void SLToolObjectBrush::render()
     for (S32 i = 0; i < kRingSegments; ++i)
     {
         const F32 ang = (static_cast<F32>(i) / static_cast<F32>(kRingSegments)) * F_TWO_PI;
+        const F64 off_x = static_cast<F64>(radius * std::cos(ang));
+        const F64 off_y = static_cast<F64>(radius * std::sin(ang));
         LLVector3d pg = mHoverPosGlobal;
-        pg.mdV[VX] += static_cast<F64>(radius * std::cos(ang));
-        pg.mdV[VY] += static_cast<F64>(radius * std::sin(ang));
+        pg.mdV[VX] += off_x;
+        pg.mdV[VY] += off_y;
         if (!mHoverOnSurface)
         {
             pg.mdV[VZ] = static_cast<F64>(LLWorld::getInstance()->resolveLandHeightGlobal(pg));
+        }
+        else
+        {
+            pg.mdV[VZ] += computeSurfaceTangentDeltaZ(off_x, off_y, mHoverNormal, static_cast<F64>(radius));
         }
         outer_pts[i] = gAgent.getPosAgentFromGlobal(pg);
     }
@@ -1240,16 +1385,25 @@ void SLToolObjectBrush::render()
         {
             const F32 a0 = (static_cast<F32>(i) / 32.f) * F_TWO_PI;
             const F32 a1 = (static_cast<F32>(i + 1) / 32.f) * F_TWO_PI;
+            const F64 off0_x = static_cast<F64>(min_spacing * std::cos(a0));
+            const F64 off0_y = static_cast<F64>(min_spacing * std::sin(a0));
+            const F64 off1_x = static_cast<F64>(min_spacing * std::cos(a1));
+            const F64 off1_y = static_cast<F64>(min_spacing * std::sin(a1));
             LLVector3d p0 = mHoverPosGlobal;
             LLVector3d p1 = mHoverPosGlobal;
-            p0.mdV[VX] += static_cast<F64>(min_spacing * std::cos(a0));
-            p0.mdV[VY] += static_cast<F64>(min_spacing * std::sin(a0));
-            p1.mdV[VX] += static_cast<F64>(min_spacing * std::cos(a1));
-            p1.mdV[VY] += static_cast<F64>(min_spacing * std::sin(a1));
+            p0.mdV[VX] += off0_x;
+            p0.mdV[VY] += off0_y;
+            p1.mdV[VX] += off1_x;
+            p1.mdV[VY] += off1_y;
             if (!mHoverOnSurface)
             {
                 p0.mdV[VZ] = static_cast<F64>(LLWorld::getInstance()->resolveLandHeightGlobal(p0));
                 p1.mdV[VZ] = static_cast<F64>(LLWorld::getInstance()->resolveLandHeightGlobal(p1));
+            }
+            else
+            {
+                p0.mdV[VZ] += computeSurfaceTangentDeltaZ(off0_x, off0_y, mHoverNormal, static_cast<F64>(min_spacing));
+                p1.mdV[VZ] += computeSurfaceTangentDeltaZ(off1_x, off1_y, mHoverNormal, static_cast<F64>(min_spacing));
             }
             const LLVector3 ap0 = gAgent.getPosAgentFromGlobal(p0);
             const LLVector3 ap1 = gAgent.getPosAgentFromGlobal(p1);

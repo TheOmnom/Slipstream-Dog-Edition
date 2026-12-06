@@ -716,7 +716,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         ("SlipstreamObjectBrushRandomYaw", "Randomize Z rotation (0-360 deg) of newly placed brush objects.", "Boolean", "integer", "1"),
         ("SlipstreamObjectBrushScaleJitter", "Random uniform scale variation (+/-%) applied to brush-placed objects.", "F32", "real", "15.0"),
         ("SlipstreamObjectBrushSinkZ", "Vertical sink offset in meters applied after rezzing to ground trunks on slopes.", "F32", "real", "0.05"),
-        ("SlipstreamObjectBrushPaintOnObjects", "Raycast onto mesh/prim surfaces instead of terrain only when painting objects.", "Boolean", "integer", "0"),
+        ("SlipstreamObjectBrushPaintOnObjects", "Raycast onto mesh/prim surfaces instead of terrain only when painting objects.", "Boolean", "integer", "1"),
         ("SlipstreamObjectBrushAlignToSlope", "Align placed object upright axis to ground or surface normal.", "Boolean", "integer", "0"),
         ("SlipstreamObjectBrushReserveLI", "Safety Land Impact buffer; brush painting stops when parcel free LI drops to or below this value.", "S32", "integer", "10"),
         ("SlipstreamGraphicsAdvisorOffered", "Tracks whether the one-time Graphics Setup &amp; Firestorm Migration offer prompt has been shown.", "Boolean", "integer", "0"),
@@ -743,6 +743,17 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
             raise RuntimeError("Closing </map></llsd> not found in settings.xml")
         txt = txt[: tail_m.start()] + "".join(to_add) + txt[tail_m.start() :]
         print(f"[12] Inserted {len(to_add)} custom settings into app_settings/settings.xml")
+
+    txt_updated = re.sub(
+        r"(<key>SlipstreamObjectBrushPaintOnObjects</key>\s*<map>.*?<key>Value</key>\s*<integer>)0(</integer>\s*</map>)",
+        r"\g<1>1\g<2>",
+        txt,
+        count=1,
+        flags=re.DOTALL,
+    )
+    if txt_updated != txt:
+        txt = txt_updated
+        print("[12] Updated SlipstreamObjectBrushPaintOnObjects default to 1 in app_settings/settings.xml")
     p.write_text(txt, encoding="utf-8")
 
     # 12b. app_settings\settings_per_account.xml

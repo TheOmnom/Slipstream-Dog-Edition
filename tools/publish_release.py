@@ -432,10 +432,11 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### What's Changed in `{tag}`
 
-- **Graphics Setup & Firestorm Video Migration (`Preferences -> Graphics -> Graphics Setup / Firestorm Import...`):** Added a guided one-click graphics setup window (plus a gentle one-time prompt on first run) to make moving over from Firestorm a lot easier. It detects your graphics card and VRAM tier, finds your Firestorm video settings automatically (or lets you browse to a custom folder), and lets you either **copy your Firestorm settings while applying safe GPU/VRAM limits** (for example, capping textures to `1024 px` with Adaptive compression and keeping heavy ray tracing off on 6 GB laptops like a mobile RTX 3060 so avatars don't blur your textures in crowds), pick a **fresh recommended setup for your GPU** (*Crowded Clubs*, *Balanced*, or *High Visuals*), or copy Firestorm settings as-is. Shows a plain-English preview of every change before you apply and includes one-click **Undo Last Apply**.
-- **Fixed friend online/offline notifications ignoring the off toggle:** Unchecking **When my friends log in or out** in Preferences now actually stops friend login/logout alerts from still showing up in Nearby Chat, open IMs, or playing the online/offline sound when **In Nearby Chat** had been left enabled (or imported from Firestorm) and greyed out underneath.
+- **Object Brush fixes for platforms & skyboxes:** Fixed objects dropping down onto the ground when painting on a platform above terrain, and fixed the `Can't rez object: failed to calculate rez position.` error when painting on skyboxes or mesh floors high in the air. **Paint onto mesh / prims** now defaults to ON, scattered items and the brush preview ring follow sloped surfaces, and region-edge / 63 m distance guards prevent out-of-range clicks from snapping to distant ground below a skybox.
+- **Fixed Terrain-only mode still painting through prims/meshes:** Unchecking **Paint onto mesh / prims** now actually skips prim and mesh surfaces when hovering or dragging over them instead of punching through to ground underneath.
+- **Fixed saved Object Brush palettes not rezzing after relog:** Saved palette items loaded from disk cache after logging back in are now automatically fetched from the inventory server instead of silently dropping queued placements until you manually open their folder in Inventory.
 
-**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.7...{tag}
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.8...{tag}
 """
 
 
@@ -512,7 +513,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.8", help="Release tag name (e.g. v1.7.0.34-dog.8)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.9", help="Release tag name (e.g. v1.7.0.34-dog.9)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)
