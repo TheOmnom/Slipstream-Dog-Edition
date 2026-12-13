@@ -1200,6 +1200,46 @@ void setAvatarScope(U32 scope)
     gSavedSettings.setU32("SLSnapshotAvatarScope", slSnapshotScopeClamp(scope));
 }
 
+bool transparentAvatarsOnly()
+{
+    return shotLayer() == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT;
+}
+
+void setTransparentAvatarsOnly(bool on)
+{
+    if (on)
+    {
+        if (!layersApply())
+        {
+            setDestination(DEST_DISK);
+            toast(LLTrans::getString("CameraModeLayerToDisk"), 3.0);
+        }
+        setLayer(LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT);
+    }
+    else if (chosenLayer() == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT)
+    {
+        setLayer(LLSnapshotModel::SNAPSHOT_TYPE_COLOR);
+    }
+}
+
+bool selectedAvatarsWithTransparency()
+{
+    return transparentAvatarsOnly() && avatarScope() == SNAPSHOT_AVATARS_SELECTED;
+}
+
+void setSelectedAvatarsWithTransparency(bool on)
+{
+    if (on)
+    {
+        setAvatarScope(SNAPSHOT_AVATARS_SELECTED);
+        setTransparentAvatarsOnly(true);
+    }
+    else
+    {
+        setTransparentAvatarsOnly(false);
+    }
+}
+
 bool hudInShot()
 {
     return gSavedSettings.getBOOL("RenderHUDInSnapshot");

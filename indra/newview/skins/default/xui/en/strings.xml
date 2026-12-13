@@ -5218,9 +5218,11 @@ Sections not recognised (skipped): [SECTIONS]</string>
   <string name="CameraModeLayerColors">Colors</string>
   <string name="CameraModeLayerDepth">Depth</string>
   <string name="CameraModeLayerAvatars">Avatars only (transparent background)</string>
+  <string name="CameraModeLayerSelectedAvatars">Selected avatars with transparency</string>
   <string name="CameraModeLayerMatteBlack">Avatar Matte (Black on White)</string>
   <string name="CameraModeLayerMatteWhite">Avatar Matte (White on Black)</string>
   <string name="CameraModeLayerAvatarsShort">Avatars only</string>
+  <string name="CameraModeLayerSelectedAvatarsShort">Selected (alpha)</string>
   <string name="CameraModeLayerMatteBlackShort">Matte: black</string>
   <string name="CameraModeLayerMatteWhiteShort">Matte: white</string>
   <string name="CameraModeLayerNote">Layers are saved to disk only, as in the classic window: picking one switches to Save to disk. Shots to the inventory, your profile and e-mail are Colors.</string>
@@ -5237,6 +5239,7 @@ Sections not recognised (skipped): [SECTIONS]</string>
   <string name="CameraModeAvatarsNote">Which avatars snapshots and the avatar layers include. Selected: the avatars ticked below (you are ticked to begin with; unticked, your shadow and reflection still show in world snapshots). Animesh are only in All; what an avatar wears is always with it.</string>
   <string name="CameraModeAvatarsNoteAll">Everyone in view is in the shot, free-standing animesh included.</string>
   <string name="CameraModeAvatarsNoteSelf">Only you are in the shot.</string>
+  <string name="CameraModeAvatarsTransparent">Transparent background (no world)</string>
   <string name="CameraModeAvatarsPick">Check the avatars to include:</string>
   <string name="CameraModeAvatarsFilter">Filter names...</string>
   <string name="CameraModeAvatarsSelectAll">Select All</string>
@@ -5538,6 +5541,10 @@ Sections not recognised (skipped): [SECTIONS]</string>
   <string name="CameraModeTipRailDrawDistanceHigh">far · more scenery, slower</string>
   <string name="CameraModeTipRailAvatarsInShotTitle">Avatars in shot</string>
   <string name="CameraModeTipRailAvatarsInShotWhat">Which avatars are in the saved picture: only you, the selected ones, or everyone.</string>
+  <string name="CameraModeTipRailTransparentBgTitle">Transparent background</string>
+  <string name="CameraModeTipRailTransparentBgWhat">Captures only the avatars with a completely transparent background (no scene or world), saved as PNG to disk.</string>
+  <string name="CameraModeTipRailSelectedAvatarsTransparentTitle">Selected avatars with transparency</string>
+  <string name="CameraModeTipRailSelectedAvatarsTransparentWhat">Switches to Selected avatars with a transparent PNG background (no scene or world) and opens the avatar checklist.</string>
   <string name="CameraModeTipRailViewTitle">View</string>
   <string name="CameraModeTipRailViewWhat">A saved camera position and angle around your avatar.</string>
   <string name="CameraModeTipRailCameraViewsTitle">Camera views</string>

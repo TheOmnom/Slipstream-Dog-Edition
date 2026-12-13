@@ -80,6 +80,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         r"skins\default\xui\en\floater_external_overlay.xml",
         r"skins\default\xui\en\floater_object_brush.xml",
         r"skins\default\xui\en\floater_graphics_advisor.xml",
+        r"skins\default\xui\en\floater_snapshot.xml",
         r"skins\default\xui\en\panel_preferences_graphics1.xml",
         r"app_settings\settings_per_account.xml",
     ]
@@ -132,6 +133,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         "floater_external_overlay.xml",
         "floater_object_brush.xml",
         "floater_graphics_advisor.xml",
+        "floater_snapshot.xml",
     ):
         src_xui = REPO_ROOT / "indra" / "newview" / "skins" / "default" / "xui" / "en" / xui_name
         dst_xui = install_dir / "skins" / "default" / "xui" / "en" / xui_name
@@ -282,6 +284,35 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
             raise RuntimeError("Command_ExternalOverlay_Tooltip anchor not found in strings.xml")
         txt = txt.replace(anchor, anchor + ins, 1)
         str_changed = True
+    if 'name="CameraModeLayerSelectedAvatars"' not in txt:
+        anchor = '  <string name="CameraModeLayerAvatars">Avatars only (transparent background)</string>\n'
+        ins = '  <string name="CameraModeLayerSelectedAvatars">Selected avatars with transparency</string>\n'
+        if anchor in txt:
+            txt = txt.replace(anchor, anchor + ins, 1)
+            str_changed = True
+    if 'name="CameraModeLayerSelectedAvatarsShort"' not in txt:
+        anchor = '  <string name="CameraModeLayerAvatarsShort">Avatars only</string>\n'
+        ins = '  <string name="CameraModeLayerSelectedAvatarsShort">Selected (alpha)</string>\n'
+        if anchor in txt:
+            txt = txt.replace(anchor, anchor + ins, 1)
+            str_changed = True
+    if 'name="CameraModeAvatarsTransparent"' not in txt:
+        anchor = '  <string name="CameraModeAvatarsNoteSelf">Only you are in the shot.</string>\n'
+        ins = '  <string name="CameraModeAvatarsTransparent">Transparent background (no world)</string>\n'
+        if anchor in txt:
+            txt = txt.replace(anchor, anchor + ins, 1)
+            str_changed = True
+    if 'name="CameraModeTipRailTransparentBgTitle"' not in txt:
+        anchor = '  <string name="CameraModeTipRailAvatarsInShotWhat">Which avatars are in the saved picture: only you, the selected ones, or everyone.</string>\n'
+        ins = (
+            '  <string name="CameraModeTipRailTransparentBgTitle">Transparent background</string>\n'
+            '  <string name="CameraModeTipRailTransparentBgWhat">Captures only the avatars with a completely transparent background (no scene or world), saved as PNG to disk.</string>\n'
+            '  <string name="CameraModeTipRailSelectedAvatarsTransparentTitle">Selected avatars with transparency</string>\n'
+            '  <string name="CameraModeTipRailSelectedAvatarsTransparentWhat">Switches to Selected avatars with a transparent PNG background (no scene or world) and opens the avatar checklist.</string>\n'
+        )
+        if anchor in txt:
+            txt = txt.replace(anchor, anchor + ins, 1)
+            str_changed = True
     about_header = (
         "\nSlipstream - Dog Edition (community fork built on Slipstream by Sky Line / Bluefast Studios).\n\n"
         "[CHANNEL] &#x2014; Dog Edition [VIEWER_VERSION_0].[VIEWER_VERSION_1].[VIEWER_VERSION_2].[VIEWER_VERSION_3] ([ADDRESS_SIZE]bit) ([ARCHITECTURE])\n"

@@ -216,6 +216,12 @@ U32   shotFormat();
 // Which avatars a world snapshot or an avatar layer takes in (SLSnapshotAvatarScope: 0 self, 1 selected, 2 all).
 U32   avatarScope();
 void  setAvatarScope(U32 scope);
+// Enable/disable transparent avatar-only capture (switches to Save to disk + PNG when turning on).
+bool  transparentAvatarsOnly();
+void  setTransparentAvatarsOnly(bool on);
+// One-click preset: Save to disk + PNG + SNAPSHOT_TYPE_AVATAR_TRANSPARENT + SLSnapshotAvatarScope = Selected.
+bool  selectedAvatarsWithTransparency();
+void  setSelectedAvatarsWithTransparency(bool on);
 // HUD attachments in the shot (RenderHUDInSnapshot), antialiasing (SnapshotAntialias).
 bool  hudInShot();
 void  setHudInShot(bool on);

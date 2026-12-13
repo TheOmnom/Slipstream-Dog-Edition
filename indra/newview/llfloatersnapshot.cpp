@@ -150,7 +150,7 @@ LLSnapshotModel::ESnapshotLayerType LLFloaterSnapshot::Impl::getLayerType(LLFloa
     else if (id == "depth")
         type = LLSnapshotModel::SNAPSHOT_TYPE_DEPTH;
     // avatar layers (llsnapshotavatars.h)
-    else if (id == "avatar_transparent")
+    else if (id == "avatar_transparent" || id == "avatar_selected_transparent")
         type = LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT;
     else if (id == "avatar_mask_black")
         type = LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_BLACK;
@@ -828,10 +828,20 @@ void LLFloaterSnapshot::Impl::onCommitLayerTypes(LLUICtrl*, void*data)
     {
         LLSnapshotLivePreview* previewp = view->getPreviewView();
         // by value (the avatar layers follow Depth); the transparent avatar is PNG (alpha)
+        const std::string layer_id = view->getChild<LLUICtrl>("layer_types")->getValue().asString();
         const LLSnapshotModel::ESnapshotLayerType layer_type = view->impl->getLayerType(view);
         if (previewp)
         {
             previewp->setSnapshotBufferType(layer_type);
+        }
+        if (layer_id == "avatar_selected_transparent")
+        {
+            gSavedSettings.setU32("SLSnapshotAvatarScope", SNAPSHOT_AVATARS_SELECTED);
+            if (LLComboBox* scope_combo = view->findChild<LLComboBox>("avatar_scope_combo"))
+            {
+                scope_combo->setValue((S32)SNAPSHOT_AVATARS_SELECTED);
+            }
+            snapshotShowPicker(view);
         }
         if (layer_type == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT
             && gSavedSettings.getS32("SnapshotFormat") != LLSnapshotModel::SNAPSHOT_FORMAT_PNG)

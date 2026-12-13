@@ -217,6 +217,10 @@
              name="AvatarTransparent"
              value="avatar_transparent" />
             <combo_box.item
+             label="Selected avatars with transparency"
+             name="AvatarSelectedTransparent"
+             value="avatar_selected_transparent" />
+            <combo_box.item
              label="Avatar Matte (Black on White)"
              name="AvatarMaskBlack"
              value="avatar_mask_black" />

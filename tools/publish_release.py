@@ -142,6 +142,7 @@ Included in this package:
       * External API Overlay window (resizable, opacity/click-through, localhost HTTP/JSON/image API — see OVERLAY_API.md)
       * Object / Foliage Brush Mode (Build -> Object Brush...) for painting copyable objects or folders onto terrain or mesh/prims
       * Guided Graphics Setup & Firestorm Video Migration (Preferences -> Graphics -> Graphics Setup / Firestorm Import...)
+      * One-click "Selected avatars with transparency" capture in Photo Studio rail, Camera Mode, and Classic Snapshot
 
 Enabling NVIDIA DLSS (Super Resolution / Ray Reconstruction / Frame Generation):
   NVIDIA's SDK license does not allow redistributing nvngx_dlss*.dll inside
@@ -432,11 +433,10 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### What's Changed in `{tag}`
 
-- **Object Brush fixes for platforms & skyboxes:** Fixed objects dropping down onto the ground when painting on a platform above terrain, and fixed the `Can't rez object: failed to calculate rez position.` error when painting on skyboxes or mesh floors high in the air. **Paint onto mesh / prims** now defaults to ON, scattered items and the brush preview ring follow sloped surfaces, and region-edge / 63 m distance guards prevent out-of-range clicks from snapping to distant ground below a skybox.
-- **Fixed Terrain-only mode still painting through prims/meshes:** Unchecking **Paint onto mesh / prims** now actually skips prim and mesh surfaces when hovering or dragging over them instead of punching through to ground underneath.
-- **Fixed saved Object Brush palettes not rezzing after relog:** Saved palette items loaded from disk cache after logging back in are now automatically fetched from the inventory server instead of silently dropping queued placements until you manually open their folder in Inventory.
+- **Selected avatars with transparency (Photo Studio & Camera Mode):** Added a one-click **`Selected avatars with transparency`** button and **`Transparent bg`** toggle directly in the Photo Studio rail (`Scene` section), plus a **`Selected avatars with transparency`** option in the Camera Mode **Capture** menu and a **`Transparent background (no world)`** toggle in the **Avatars** popover. Picking it automatically switches to Save to Disk + PNG + transparent avatar-only rendering (`Selected` avatar scope) and opens the nearby avatar checklist.
+- **Selected avatars with transparency in Classic Snapshot:** Added **`Selected avatars with transparency`** to the Classic Snapshot `Capture` dropdown (`layer_types`), locking PNG format, switching avatar scope to `Selected`, and opening the docked avatar selector automatically.
 
-**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.8...{tag}
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.9...{tag}
 """
 
 
@@ -513,7 +513,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.9", help="Release tag name (e.g. v1.7.0.34-dog.9)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.10", help="Release tag name (e.g. v1.7.0.34-dog.10)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)

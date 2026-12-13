@@ -27,6 +27,8 @@
 #include "slcamerarail.h"
 
 #include "slcameramode.h"
+#include "slcameramodel.h"
+#include "slcameraview.h"
 #include "slvideostudio.h"
 #include "slcamerarestore.h"
 #include "slcameralight.h"
@@ -41,6 +43,7 @@
 #include "llfloaterreg.h"
 #include "llhazeenv.h"
 #include "llpresetsmanager.h"
+#include "llsnapshotmodel.h"
 #include "lltrans.h"
 #include "llviewercontrol.h"
 #include "llsdutil.h"
@@ -440,6 +443,27 @@ const std::vector<Section>& sections()
         scene.rows.push_back(slider("Draw distance", "RenderFarClip", 8.f, 4096.f, 16.f));
         // The shot's avatars: the snapshot avatar scope (#1328), which camera mode's capture uses.
         scene.rows.push_back(choice("Avatars in shot", "SLSnapshotAvatarScope", { { "Only me", 0 }, { "Selected", 1 }, { "Everyone", 2 } }));
+        {
+            Row transparent;
+            transparent.kind = ROW_TOGGLE;
+            transparent.label = "Transparent bg";
+            transparent.isOn = []() { return SLCameraModel::transparentAvatarsOnly(); };
+            transparent.setOn = [](bool on) { SLCameraModel::setTransparentAvatarsOnly(on); };
+            transparent.changedFn = []() { return SLCameraModel::chosenLayer() == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT; };
+            transparent.resetFn = []() { SLCameraModel::setTransparentAvatarsOnly(false); };
+            transparent.tip = "TransparentBg";
+            scene.rows.push_back(transparent);
+
+            Row selTrans;
+            selTrans.kind = ROW_BUTTONS;
+            selTrans.tip = "SelectedAvatarsTransparent";
+            selTrans.buttons.emplace_back("Selected avatars with transparency", []()
+            {
+                SLCameraModel::setSelectedAvatarsWithTransparency(true);
+                SLCameraView::openAvatarsPopup();
+            });
+            scene.rows.push_back(selTrans);
+        }
         s_sections.push_back(scene);
     }
     {

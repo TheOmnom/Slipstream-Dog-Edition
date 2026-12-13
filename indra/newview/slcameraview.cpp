@@ -599,6 +599,7 @@ body { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events:
   <div class="title">{{avatarsTitle}}</div>
   <div class="segmented"><div class="seg" data-for="s : scopes" data-attr-id="s.id" data-class-on="s.on" data-event-click="scope(it_index)">{{s.label}}</div></div>
   <div class="caption note">{{scopeNote}}</div>
+  <div class="trow" data-event-click="avtransparent()"><div class="label">{{avTransparentLabel}}</div><div class="toggle" data-class-on="avTransparent"><div class="knob"></div></div></div>
   <div data-if="scopeSelected">
     <div class="caption note">{{avatarsPick}}</div>
     <div class="field"><input id="avfilter" class="bare" type="text" maxlength="60" data-value="pickFilter"/><div class="hint" data-if="pickFilter == ''">{{avatarsFilterHint}}</div></div>
@@ -835,14 +836,14 @@ struct View
     std::vector<Choice>   aspects, sizes, formats;
     // The classic Snapshot window's options: the layer and avatar buttons on the bar (and their menus), the
     // shot options and the disk options a popover opens (#1572 parity, doc/camera-mode-design.md section 9).
-    std::string           avatarsFilterHint, layerLabel, avatarsLabel, layerTitle, layerNote, formatNote, avatarsTitle, scopeNote, avatarsPick, avatarsNobody;
+    std::string           avatarsFilterHint, layerLabel, avatarsLabel, layerTitle, layerNote, formatNote, avatarsTitle, scopeNote, avTransparentLabel, avatarsPick, avatarsNobody;
     std::string           avSelectAll, avClear, avRefresh, optTitle, rotateLabel, rotateNote, constrainLabel, antialiasLabel, hudsLabel;
     std::string           filterTitle, filterValue, filterColorsOnly, diskTitle, nameTitle, patternExample, folderTitle, folderPath;
     std::string           browseLabel, saveAsLabel, matteLabel, hdrLabel, pickFilter, namePattern;
     std::vector<Choice>   layers, scopes, patterns, pickRows;
     std::vector<LLUUID>   pickIds;
     std::vector<LLSnapshotNearbyAvatar> pickAll; // everyone gathered (the filter narrows the rows, not Select All)
-    bool                  compactPair = false, layerDim = false, formatLocked = false, scopeSelected = false, keepProp = false;
+    bool                  compactPair = false, layerDim = false, formatLocked = false, scopeSelected = false, avTransparent = false, keepProp = false;
     bool                  aa = true, huds = false, filterOff = false, customPattern = false, mattes = false, hdrShown = false, hdrOn = false;
     bool                  pickerStale = false, patternCustom = false; // a name arrived; the custom file name pattern was chosen
     F64                   nextPicker = 0.0;
@@ -1354,9 +1355,6 @@ void refreshSizePopover()
 
 // ---- the classic Snapshot window's options (layer, avatars, shot and disk options) ----
 
-const SLCameraModel::Layer kLayers[] = { LLSnapshotModel::SNAPSHOT_TYPE_COLOR, LLSnapshotModel::SNAPSHOT_TYPE_DEPTH,
-                                         LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT, LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_BLACK,
-                                         LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_WHITE };
 // The scope menu's order is the classic combo's: All, Selected, Self only (values 2, 1, 0).
 const U32 kScopes[] = { SNAPSHOT_AVATARS_ALL, SNAPSHOT_AVATARS_SELECTED, SNAPSHOT_AVATARS_SELF };
 
@@ -1381,22 +1379,47 @@ void setBarLabel(std::string& field, const std::string& value, const char* varia
 }
 
 // The bar's layer button and the layer menu: the layer the next shot is taken in (Colors unless it goes to
-// the disk, as the classic window), and why the format is PNG.
+// the disk, as the classic window), plus a one-click "Selected avatars with transparency" preset, and why the format is PNG.
 void refreshLayer()
 {
     View& v = gView;
     const SLCameraModel::Layer chosen = SLCameraModel::chosenLayer();
+    const U32 scope = SLCameraModel::avatarScope();
+    struct LayerOption
+    {
+        std::string label;
+        bool        on;
+    };
+    const LayerOption opts[] = {
+        { SLCameraModel::layerLabel(LLSnapshotModel::SNAPSHOT_TYPE_COLOR, false),
+          chosen == LLSnapshotModel::SNAPSHOT_TYPE_COLOR },
+        { SLCameraModel::layerLabel(LLSnapshotModel::SNAPSHOT_TYPE_DEPTH, false),
+          chosen == LLSnapshotModel::SNAPSHOT_TYPE_DEPTH },
+        { SLCameraModel::layerLabel(LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT, false),
+          chosen == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT && scope != SNAPSHOT_AVATARS_SELECTED },
+        { str("LayerSelectedAvatars"),
+          chosen == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT && scope == SNAPSHOT_AVATARS_SELECTED },
+        { SLCameraModel::layerLabel(LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_BLACK, false),
+          chosen == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_BLACK },
+        { SLCameraModel::layerLabel(LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_WHITE, false),
+          chosen == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_WHITE },
+    };
     std::vector<Choice> layers;
-    for (size_t i = 0; i < sizeof(kLayers) / sizeof(kLayers[0]); ++i)
-        layers.push_back({ SLCameraModel::layerLabel(kLayers[i], false), "", kLayers[i] == chosen, llformat("layeropt-%d", (int)i) });
+    layers.reserve(sizeof(opts) / sizeof(opts[0]));
+    for (size_t i = 0; i < sizeof(opts) / sizeof(opts[0]); ++i)
+        layers.push_back({ opts[i].label, "", opts[i].on, llformat("layeropt-%d", (int)i) });
     if (!sameChoices(layers, v.layers))
     {
         v.layers = layers;
         dirty("layers");
     }
-    setBarLabel(v.layerLabel, SLCameraModel::layerLabel(SLCameraModel::shotLayer(), true), "layerLabel");
+    const std::string barLabel = SLCameraModel::selectedAvatarsWithTransparency()
+                                     ? str("LayerSelectedAvatarsShort")
+                                     : SLCameraModel::layerLabel(SLCameraModel::shotLayer(), true);
+    setBarLabel(v.layerLabel, barLabel, "layerLabel");
     set(v.layerDim, !SLCameraModel::layersApply(), "layerDim");
     set(v.formatLocked, SLCameraModel::formatLocked(), "formatLocked");
+    set(v.avTransparent, SLCameraModel::transparentAvatarsOnly(), "avTransparent");
 }
 
 // The bar's avatars button and the scope buttons of its chooser.
@@ -1995,7 +2018,9 @@ const char* railTip(const RailRow& r)
         { "Bloom", "TipRailBloom" },         { "Lens flare", "TipRailLensFlare" },    { "Vignette", "TipRailVignette" },
         { "Film grain", "TipRailFilmGrain" }, { "Sharpen", "TipRailSharpen" },        { "Shadows", "TipRailShadows" },
         { "Ambient occlusion", "TipRailAmbientOcclusion" }, { "God rays", "TipRailGodRays" },
-        { "Draw distance", "TipRailDrawDistance" }, { "Avatars in shot", "TipRailAvatarsInShot" }, { "View", "TipRailView" },
+        { "Draw distance", "TipRailDrawDistance" }, { "Avatars in shot", "TipRailAvatarsInShot" },
+        { "Transparent bg", "TipRailTransparentBg" }, { "Selected avatars with transparency", "TipRailSelectedAvatarsTransparent" },
+        { "View", "TipRailView" },
         { "Rear", "TipRailCameraViews" },
     };
     const std::string& label = r.label.empty() && !r.buttons.empty() ? r.buttons.front() : r.label;
@@ -2864,6 +2889,9 @@ bool createDocument(Rml::Context* context)
                                 if (args.size() >= 2 && railIds(args[0].Get<Rml::String>(), sec, row))
                                     SLCameraRail::turn((size_t)sec, (size_t)row, args[1].Get<int>());
                                 refreshRail();
+                                refreshDestination();
+                                refreshClassicOptions();
+                                refreshSizePopover();
                             });
         m.BindEventCallback("railsecreset", [](Rml::DataModelHandle, Rml::Event& ev, const Rml::VariantList& args)
                             {
@@ -2907,6 +2935,9 @@ bool createDocument(Rml::Context* context)
                                 if (!args.empty() && railIds(args[0].Get<Rml::String>(), sec, row))
                                     SLCameraRail::resetRow((size_t)sec, (size_t)row);
                                 refreshRail();
+                                refreshDestination();
+                                refreshClassicOptions();
+                                refreshSizePopover();
                             });
         m.BindEventCallback("railpress", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args)
                             {
@@ -2914,6 +2945,9 @@ bool createDocument(Rml::Context* context)
                                 if (args.size() >= 2 && railIds(args[0].Get<Rml::String>(), sec, row))
                                     SLCameraRail::press((size_t)sec, (size_t)row, (size_t)args[1].Get<int>());
                                 refreshRail();
+                                refreshDestination();
+                                refreshClassicOptions();
+                                refreshSizePopover();
                             });
         m.BindEventCallback("railside", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
                             {
@@ -2953,6 +2987,9 @@ bool createDocument(Rml::Context* context)
                                 if (!args.empty())
                                     SLCameraModel::setDestination((U32)args[0].Get<int>());
                                 refreshDestination();
+                                refreshClassicOptions();
+                                refreshSizePopover();
+                                refreshRail();
                                 openPopup(std::string());
                             });
         m.BindEventCallback("sendloc", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
@@ -3166,6 +3203,7 @@ bool createDocument(Rml::Context* context)
         m.Bind("avatarsTitle", &v.avatarsTitle);
         m.Bind("avatarsFilterHint", &v.avatarsFilterHint);
         m.Bind("scopeNote", &v.scopeNote);
+        m.Bind("avTransparentLabel", &v.avTransparentLabel);
         m.Bind("avatarsPick", &v.avatarsPick);
         m.Bind("avatarsNobody", &v.avatarsNobody);
         m.Bind("avSelectAll", &v.avSelectAll);
@@ -3197,6 +3235,7 @@ bool createDocument(Rml::Context* context)
         m.Bind("layerDim", &v.layerDim);
         m.Bind("formatLocked", &v.formatLocked);
         m.Bind("scopeSelected", &v.scopeSelected);
+        m.Bind("avTransparent", &v.avTransparent);
         m.Bind("keepProp", &v.keepProp);
         m.Bind("aa", &v.aa);
         m.Bind("huds", &v.huds);
@@ -3222,17 +3261,53 @@ bool createDocument(Rml::Context* context)
         m.BindEventCallback("layer", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args)
                             {
                                 const int i = args.empty() ? -1 : args[0].Get<int>();
-                                if (i < 0 || i >= (int)(sizeof(kLayers) / sizeof(kLayers[0])))
+                                if (i < 0 || i > 5)
                                     return;
-                                if (!SLCameraModel::layersApply() && kLayers[i] != LLSnapshotModel::SNAPSHOT_TYPE_COLOR)
+                                if (i == 3)
+                                {
+                                    // One-click "Selected avatars with transparency": set scope + transparent PNG layer
+                                    // and immediately open the nearby avatar checklist so the user can tick avatars.
+                                    SLCameraModel::setSelectedAvatarsWithTransparency(true);
+                                    refreshDestination();
+                                    refreshLayer();
+                                    refreshAvatars();
+                                    refreshSizePopover();
+                                    refreshRail();
+                                    openPopup("avatars");
+                                    return;
+                                }
+                                if (i == 2)
+                                {
+                                    if (SLCameraModel::avatarScope() == SNAPSHOT_AVATARS_SELECTED)
+                                        SLCameraModel::setAvatarScope(SNAPSHOT_AVATARS_ALL);
+                                    SLCameraModel::setTransparentAvatarsOnly(true);
+                                    refreshDestination();
+                                    refreshLayer();
+                                    refreshAvatars();
+                                    refreshSizePopover();
+                                    refreshRail();
+                                    openPopup(std::string());
+                                    return;
+                                }
+                                static const SLCameraModel::Layer kMap[] = {
+                                    LLSnapshotModel::SNAPSHOT_TYPE_COLOR,
+                                    LLSnapshotModel::SNAPSHOT_TYPE_DEPTH,
+                                    LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT,
+                                    LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_TRANSPARENT,
+                                    LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_BLACK,
+                                    LLSnapshotModel::SNAPSHOT_TYPE_AVATAR_MASK_WHITE,
+                                };
+                                const SLCameraModel::Layer chosen = kMap[i];
+                                if (!SLCameraModel::layersApply() && chosen != LLSnapshotModel::SNAPSHOT_TYPE_COLOR)
                                 {
                                     SLCameraModel::setDestination(SLCameraModel::DEST_DISK);
                                     SLCameraModel::toast(LLTrans::getString("CameraModeLayerToDisk"), 3.0);
                                     refreshDestination();
                                 }
-                                SLCameraModel::setLayer(kLayers[i]);
+                                SLCameraModel::setLayer(chosen);
                                 refreshLayer();
                                 refreshSizePopover();
+                                refreshRail();
                                 openPopup(std::string());
                             });
         m.BindEventCallback("scope", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args)
@@ -3242,7 +3317,18 @@ bool createDocument(Rml::Context* context)
                                     return;
                                 SLCameraModel::setAvatarScope(kScopes[i]);
                                 refreshAvatars();
+                                refreshLayer();
                                 refreshPicker();
+                                refreshRail();
+                            });
+        m.BindEventCallback("avtransparent", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&)
+                            {
+                                SLCameraModel::setTransparentAvatarsOnly(!SLCameraModel::transparentAvatarsOnly());
+                                refreshDestination();
+                                refreshLayer();
+                                refreshAvatars();
+                                refreshSizePopover();
+                                refreshRail();
                             });
         m.BindEventCallback("pick", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& args)
                             {
@@ -3478,6 +3564,7 @@ bool SLCameraView::start(Rml::Context* context)
     v.layerNote     = str("LayerNote");
     v.formatNote    = str("LayerPngNote");
     v.avatarsFilterHint = str("AvatarsFilter");
+    v.avTransparentLabel = str("AvatarsTransparent");
     v.avatarsPick   = str("AvatarsPick");
     v.avatarsNobody = str("AvatarsNobody");
     v.avSelectAll   = str("AvatarsSelectAll");
@@ -4630,6 +4717,12 @@ void SLCameraView::closePopup()
     showHelp(false);
     openPopup(std::string());
     set(v.cardOpen, false, "cardOpen");
+}
+
+void SLCameraView::openAvatarsPopup()
+{
+    if (gView.shown)
+        openPopup("avatars");
 }
 
 void SLCameraView::toggleReview()

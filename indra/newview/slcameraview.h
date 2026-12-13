@@ -95,6 +95,7 @@ public:
     // A popover, menu or the help card is open (the review card is not a menu): Enter is theirs.
     static bool menuOpen();
     static void closePopup();
+    static void openAvatarsPopup();
     // The mouse and keys card (board 25).
     static void showHelp(bool show);
     static bool helpOpen();
