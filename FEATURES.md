@@ -43,12 +43,12 @@ Only items where you hold full permissions (`MODIFY | COPY | TRANSFER`) — or p
 
 Open any IM window and look right next to the chat search button:
 
-- **`Translate: Off / On`:** Enables Gemini live translation for incoming and outgoing messages in that conversation (`Ctrl+Shift+T` settings also reachable via the gear icon beside it).
+- **`Translate: Off / On`:** Enables live AI translation for incoming and outgoing messages in that conversation (`Ctrl+Shift+T` settings also reachable via the gear icon beside it).
 - **`Lang Match: Off / On`:** When both `Translate` and `Lang Match` are **On**, whatever you type out is translated directly into **the language detected in the last real message the other person sent you in that IM**.
   - Short filler like `"ok"`, `"haha"`, or emojis won't clobber the detected language.
   - Even if they messaged you *before* you toggled `Translate` on, clicking `Lang Match: On` catches up on the incoming language in the background.
   - Turning `Lang Match: Off` goes back to your default configured **Outgoing Language**.
-- **Gear button:** Opens the settings dialog for your Gemini API key (stored locally in `%APPDATA%\SlipstreamViewer\gemini_translate.ini`, never committed to git), default outgoing/incoming languages (137 languages supported, including Mohawk), and **Translation Model** selector (`gemini-3.5-flash-lite` default for busy clubs up through `gemini-4-neon`). Outgoing messages run on a dedicated fast-lane thread with HTTP keep-alive and automatic fast-model failover, backed by a parallel incoming worker pool so heavy club chat won't stall your replies.
+- **Gear button:** Opens the settings dialog to choose your **AI Translation Provider** (**Gemini API**, **Antigravity CLI (`agy`)**, **Grok CLI (`grok`)**, **xAI Grok Direct API**, **OpenAI API**, **OpenRouter API**, **Local / Custom OpenAI API** such as Ollama/LM Studio, or **Custom CLI Command**), configure its endpoint/CLI command & API key (saved per-provider locally in `%APPDATA%\SlipstreamViewer\gemini_translate.ini`, never committed to git), default outgoing/incoming languages (137 languages supported, including Mohawk), and per-provider **Translation Model**. Outgoing messages run on a dedicated fast-lane thread with HTTP keep-alive or hidden subprocess piping, backed by a parallel incoming worker pool so heavy club chat won't stall your replies.
 
 ---
 

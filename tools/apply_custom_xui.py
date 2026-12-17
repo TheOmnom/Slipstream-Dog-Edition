@@ -619,7 +619,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
             '                 top="1"\n'
             '                 left_pad="4"\n'
             '                 name="translate_toggle_btn"\n'
-            '                 tool_tip="Toggle Gemini Live Translation On/Off for this conversation"\n'
+            '                 tool_tip="Toggle AI Live Translation On/Off for this conversation"\n'
             '                 width="82">\n'
             '                    <button.commit_callback\n'
             '                     function="IMSession.Menu.Action"\n'
@@ -656,7 +656,7 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
             '                 top="1"\n'
             '                 left_pad="2"\n'
             '                 name="translate_settings_btn"\n'
-            '                 tool_tip="Gemini Translation Settings (API Key &amp; Outgoing Language)"\n'
+            '                 tool_tip="AI Translation Settings (Provider, CLI/API Key &amp; Languages)"\n'
             '                 width="27">\n'
             '                    <button.commit_callback\n'
             '                     function="IMSession.Menu.Action"\n'
@@ -666,6 +666,17 @@ def apply_xui(install_dir: Path, backup_dir: Path | None = None, dog_tag: str = 
         txt = txt[: m.end()] + ins + txt[m.end() :]
         p.write_text(txt, encoding="utf-8")
         print("[10] Updated floater_im_session.xml")
+    else:
+        updated_txt = txt.replace(
+            'tool_tip="Toggle Gemini Live Translation On/Off for this conversation"',
+            'tool_tip="Toggle AI Live Translation On/Off for this conversation"',
+        ).replace(
+            'tool_tip="Gemini Translation Settings (API Key &amp; Outgoing Language)"',
+            'tool_tip="AI Translation Settings (Provider, CLI/API Key &amp; Languages)"',
+        )
+        if updated_txt != txt:
+            p.write_text(updated_txt, encoding="utf-8")
+            print("[10] Updated translator tooltips in floater_im_session.xml")
 
     # 11. panel_preferences_sound_general.xml
     p = install_dir / r"skins\default\xui\en\panel_preferences_sound_general.xml"

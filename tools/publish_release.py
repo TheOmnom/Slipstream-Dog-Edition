@@ -134,7 +134,7 @@ Included in this package:
       * Selection beam full privacy fix (SendSelectionBeam = Off)
       * Split parcel music auto-play vs. click-to-activate MOAP prim media
       * Inventory Organizer (Organize... + Scripted Input), Folder Disk Exporter
-      * Live IM Translator + Per-IM Lang Match + Unread Friend IM Glow
+      * Multi-Provider Live IM & Chat Translator (Gemini, Antigravity CLI, Grok CLI, xAI/OpenAI/OpenRouter, Ollama/LM Studio, Custom CLI) + Per-IM Lang Match + Unread Friend IM Glow
       * Mesh Uploader companion LOD auto-fill & One-Click Max DLSS toggle (+ full-res RT shadows revert)
       * Preferences -> Extras: Firestorm log/AO importer, optional Firestorm AO controller, Enhanced Stars & Star Density slider
       * Fixed no-copy inventory transfer desync & 16 GB GPU VRAM tier detection
@@ -433,10 +433,14 @@ NVIDIA's RTX SDK license does not allow redistributing `nvngx_dlss*.dll` files d
 
 ### What's Changed in `{tag}`
 
-- **Selected avatars with transparency (Photo Studio & Camera Mode):** Added a one-click **`Selected avatars with transparency`** button and **`Transparent bg`** toggle directly in the Photo Studio rail (`Scene` section), plus a **`Selected avatars with transparency`** option in the Camera Mode **Capture** menu and a **`Transparent background (no world)`** toggle in the **Avatars** popover. Picking it automatically switches to Save to Disk + PNG + transparent avatar-only rendering (`Selected` avatar scope) and opens the nearby avatar checklist.
-- **Selected avatars with transparency in Classic Snapshot:** Added **`Selected avatars with transparency`** to the Classic Snapshot `Capture` dropdown (`layer_types`), locking PNG format, switching avatar scope to `Selected`, and opening the docked avatar selector automatically.
+- **Multi-Provider AI Live Chat & IM Translator (`slipstream_ngx.dll` & Settings Gear):** Added an **AI Translation Provider** selector right inside the Translation Settings dialog (`Ctrl+Shift+T` / gear icon in any IM window) supporting:
+  - **Gemini API (Google)** (existing keys and settings preserved automatically)
+  - **Antigravity CLI (`agy`)** & **Grok CLI (`grok`)** using your local CLI login with hidden background process execution and per-provider model presets
+  - **xAI Grok API (Direct)**, **OpenAI API**, **OpenRouter API**, and **Local / Custom OpenAI-Compatible APIs** (e.g. Ollama, LM Studio) with configurable endpoint URL and optional API key
+  - **Custom CLI Command** templates (`{{prompt}}`, `{{prompt_file}}`, `{{model}}`, or stdin) for tools like `claude` or `codex`
+- **Per-Provider Config Drafts & Live Diagnostics:** Credentials, endpoints/CLI paths, and models are saved independently per provider in `%APPDATA%\\SlipstreamViewer\\gemini_translate.ini` when switching providers, and **Test Provider** validates CLI discovery, API keys, endpoints, and round-trip latency live.
 
-**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.9...{tag}
+**Full Changelog:** https://github.com/{GITHUB_REPO}/compare/v1.7.0.34-dog.10...{tag}
 """
 
 
@@ -513,7 +517,7 @@ def publish_to_github(tag: str, version: str, artifacts: list[Path]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v1.7.0.34-dog.10", help="Release tag name (e.g. v1.7.0.34-dog.10)")
+    parser.add_argument("--tag", default="v1.7.0.34-dog.11", help="Release tag name (e.g. v1.7.0.34-dog.11)")
     parser.add_argument("--version", default="", help="Override viewer version (default: read from build_data.json)")
     parser.add_argument("--install-dir", type=Path, default=DEFAULT_INSTALL_DIR)
     parser.add_argument("--appdata-dir", type=Path, default=DEFAULT_APPDATA_DIR)

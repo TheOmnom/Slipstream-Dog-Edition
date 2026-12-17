@@ -252,39 +252,430 @@ std::string hexDecode(std::string_view sv)
 }
 
 // -----------------------------------------------------------------------------
-// Translator Configuration & Persistent Cache
+// Translator Configuration, Multi-Provider Metadata & Persistent Cache
 // -----------------------------------------------------------------------------
+enum class ProviderKind
+{
+    GeminiApi,
+    OpenAiCompatApi,
+    AgyCli,
+    GrokCli,
+    CustomCli,
+};
+
+struct ProviderDef
+{
+    const char*        id;
+    const wchar_t*     displayName;
+    ProviderKind       kind;
+    bool               usesApiKey;
+    bool               apiKeyRequired;
+    bool               endpointEditable;
+    const char*        defaultEndpointOrCli;
+    const char*        defaultModel;
+    const wchar_t*     endpointLabel;
+    const wchar_t*     endpointCue;
+    const wchar_t*     apiKeyLabel;
+    const wchar_t*     apiKeyCue;
+    const wchar_t* const* modelPresets;
+    size_t             modelPresetCount;
+};
+
+static const wchar_t* const kGeminiModels[] = {
+    L"gemini-3.5-flash-lite (Fastest - Best for Busy Chat)",
+    L"gemini-3.1-flash-lite (Ultra-Fast Lite)",
+    L"gemma-4-26b-a4b-it (Fast MoE - Natural Slang)",
+    L"gemini-3.6-flash (Balanced Speed & Phrasing)",
+    L"gemini-3.8-flash (Standard Flash)",
+    L"gemini-4-hydrogen (Gemini 4 Fast - Deep Context)",
+    L"gemini-4-neon (Gemini 4 Pro-Tier - Best Nuance)",
+};
+
+static const wchar_t* const kAgyCliModels[] = {
+    L"gemini-4-hydrogen-low (Fastest - Best for Busy Chat)",
+    L"gemini-4-neon-low (Fast Frontier)",
+    L"gemini-4-hydrogen-medium (Balanced)",
+    L"gemini-4-neon-medium (High Quality)",
+    L"claude-sonnet-5-5-low (Claude Sonnet Fast)",
+    L"claude-opus-5-5-low (Claude Opus Fast)",
+    L"(CLI Default)",
+};
+
+static const wchar_t* const kGrokCliModels[] = {
+    L"grok-4.7-build-fast (Fastest - Best for Busy Chat)",
+    L"grok-4.7 (Default Grok)",
+    L"grok-4.6",
+    L"grok-4.5",
+    L"(CLI Default)",
+};
+
+static const wchar_t* const kGrokApiModels[] = {
+    L"grok-3-mini-fast (Fastest)",
+    L"grok-3-mini (Balanced)",
+    L"grok-3-fast (High Quality)",
+    L"grok-4-fast-non-reasoning (Grok 4 Fast)",
+};
+
+static const wchar_t* const kOpenAiModels[] = {
+    L"gpt-4o-mini (Fastest)",
+    L"gpt-4.1-mini (Balanced)",
+    L"gpt-4.1-nano (Ultra-Fast)",
+    L"gpt-4o (High Quality)",
+};
+
+static const wchar_t* const kOpenRouterModels[] = {
+    L"google/gemini-2.5-flash-lite (Fastest)",
+    L"x-ai/grok-3-mini-beta (Grok Mini)",
+    L"openai/gpt-4o-mini (GPT-4o Mini)",
+    L"anthropic/claude-3.5-haiku (Claude Haiku)",
+};
+
+static const wchar_t* const kOpenAiCompatModels[] = {
+    L"gemma3:4b (Ollama Fast)",
+    L"qwen2.5:7b (Ollama Multilingual)",
+    L"llama3.2:3b (Ollama Lightweight)",
+    L"local-model (LM Studio Default)",
+};
+
+static const wchar_t* const kCustomCliModels[] = {
+    L"(None / Built into Command)",
+};
+
+static const ProviderDef kProviders[] = {
+    {
+        "gemini",
+        L"Gemini API (Google)",
+        ProviderKind::GeminiApi,
+        true,
+        true,
+        false,
+        "https://generativelanguage.googleapis.com",
+        "gemini-3.5-flash-lite",
+        L"API Endpoint (Built-in):",
+        L"https://generativelanguage.googleapis.com",
+        L"Gemini API Key:",
+        L"Paste your Google Gemini API key (AIza...)",
+        kGeminiModels,
+        sizeof(kGeminiModels) / sizeof(kGeminiModels[0]),
+    },
+    {
+        "agy_cli",
+        L"Antigravity CLI (agy)",
+        ProviderKind::AgyCli,
+        false,
+        false,
+        true,
+        "agy",
+        "gemini-4-hydrogen-low",
+        L"CLI Executable (agy.exe or name on PATH):",
+        L"agy (auto-detects %LOCALAPPDATA%\\agy\\bin\\agy.exe)",
+        L"API Key (Not used \x2014 uses Antigravity CLI login):",
+        L"(Not needed for Antigravity CLI)",
+        kAgyCliModels,
+        sizeof(kAgyCliModels) / sizeof(kAgyCliModels[0]),
+    },
+    {
+        "grok_cli",
+        L"Grok CLI (grok)",
+        ProviderKind::GrokCli,
+        false,
+        false,
+        true,
+        "grok",
+        "grok-4.7-build-fast",
+        L"CLI Executable (grok.exe or name on PATH):",
+        L"grok (auto-detects %USERPROFILE%\\.grok\\bin\\grok.exe)",
+        L"API Key (Not used \x2014 uses Grok CLI login):",
+        L"(Not needed for Grok CLI)",
+        kGrokCliModels,
+        sizeof(kGrokCliModels) / sizeof(kGrokCliModels[0]),
+    },
+    {
+        "grok_api",
+        L"xAI Grok API (Direct)",
+        ProviderKind::OpenAiCompatApi,
+        true,
+        true,
+        true,
+        "https://api.x.ai/v1/chat/completions",
+        "grok-3-mini-fast",
+        L"API Endpoint URL:",
+        L"https://api.x.ai/v1/chat/completions",
+        L"xAI API Key:",
+        L"Paste your xAI API key (xai-...)",
+        kGrokApiModels,
+        sizeof(kGrokApiModels) / sizeof(kGrokApiModels[0]),
+    },
+    {
+        "openai_api",
+        L"OpenAI API",
+        ProviderKind::OpenAiCompatApi,
+        true,
+        true,
+        true,
+        "https://api.openai.com/v1/chat/completions",
+        "gpt-4o-mini",
+        L"API Endpoint URL:",
+        L"https://api.openai.com/v1/chat/completions",
+        L"OpenAI API Key:",
+        L"Paste your OpenAI API key (sk-...)",
+        kOpenAiModels,
+        sizeof(kOpenAiModels) / sizeof(kOpenAiModels[0]),
+    },
+    {
+        "openrouter_api",
+        L"OpenRouter API",
+        ProviderKind::OpenAiCompatApi,
+        true,
+        true,
+        true,
+        "https://openrouter.ai/api/v1/chat/completions",
+        "google/gemini-2.5-flash-lite",
+        L"API Endpoint URL:",
+        L"https://openrouter.ai/api/v1/chat/completions",
+        L"OpenRouter API Key:",
+        L"Paste your OpenRouter API key (sk-or-...)",
+        kOpenRouterModels,
+        sizeof(kOpenRouterModels) / sizeof(kOpenRouterModels[0]),
+    },
+    {
+        "openai_compat",
+        L"Local / Custom OpenAI API (Ollama, LM Studio)",
+        ProviderKind::OpenAiCompatApi,
+        true,
+        false,
+        true,
+        "http://127.0.0.1:11434/v1/chat/completions",
+        "gemma3:4b",
+        L"API Endpoint URL (e.g. Ollama / LM Studio):",
+        L"http://127.0.0.1:11434/v1/chat/completions",
+        L"API Key (optional for local servers):",
+        L"Optional Bearer key (leave blank for Ollama / LM Studio)",
+        kOpenAiCompatModels,
+        sizeof(kOpenAiCompatModels) / sizeof(kOpenAiCompatModels[0]),
+    },
+    {
+        "custom_cli",
+        L"Custom CLI Command",
+        ProviderKind::CustomCli,
+        false,
+        false,
+        true,
+        "claude -p {prompt}",
+        "",
+        L"CLI Command Template ({prompt}, {prompt_file}, {model}, or stdin):",
+        L"e.g. claude -p {prompt}   or   codex exec {prompt}",
+        L"API Key (Not used for Custom CLI):",
+        L"(Configure credentials in your CLI tool)",
+        kCustomCliModels,
+        sizeof(kCustomCliModels) / sizeof(kCustomCliModels[0]),
+    },
+};
+
+constexpr size_t kProviderCount = sizeof(kProviders) / sizeof(kProviders[0]);
+
+const ProviderDef& findProviderDef(std::string_view id)
+{
+    std::string lower(id);
+    for (char& c : lower)
+    {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    for (const auto& p : kProviders)
+    {
+        if (lower == p.id) return p;
+    }
+    return kProviders[0]; // default: gemini
+}
+
 struct TranslatorConfig
 {
+    std::string provider     = "gemini";
     std::string apiKey;
+    std::string baseUrl;
+    std::string cliCommand;
     std::string outgoingLang = "Spanish";
     std::string incomingLang = "English";
     std::string model        = "gemini-3.5-flash-lite";
     bool        translateNearbyChat = true;
 };
 
-std::string normalizeModelId(std::string_view raw)
+struct ProviderDraft
 {
+    std::string apiKey;
+    std::string baseUrl;
+    std::string cliCommand;
+    std::string model;
+};
+
+std::string normalizeModelForProvider(const std::string& providerId, std::string_view raw)
+{
+    const ProviderDef& def = findProviderDef(providerId);
     std::string s = trimUtf8(raw);
-    size_t cut = s.find_first_of(" (");
-    if (cut != std::string::npos)
-        s = trimUtf8(std::string_view(s.data(), cut));
-    for (char& c : s)
+    if (s == "(CLI Default)" || s == "(None / Built into Command)" || s == "(default)")
     {
-        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        return {};
     }
-    if (s.empty() ||
-        s == "gemini-2.5-flash" ||
-        s == "gemini-2.5-flash-lite" ||
-        s == "gemini-2.5-pro" ||
-        s == "gemini-2.0-flash" ||
-        s == "gemini-2.0-flash-lite" ||
-        s == "gemini-flash-latest")
+    // Strip trailing description like " (Fastest - Best for Busy Chat)" if present
+    size_t cut = s.find(" (");
+    if (cut != std::string::npos)
     {
-        return "gemini-3.5-flash-lite";
+        s = trimUtf8(std::string_view(s.data(), cut));
+    }
+    if (def.kind == ProviderKind::GeminiApi)
+    {
+        for (char& c : s)
+        {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        if (s.empty() ||
+            s == "gemini-2.5-flash" ||
+            s == "gemini-2.5-flash-lite" ||
+            s == "gemini-2.5-pro" ||
+            s == "gemini-2.0-flash" ||
+            s == "gemini-2.0-flash-lite" ||
+            s == "gemini-flash-latest")
+        {
+            return "gemini-3.5-flash-lite";
+        }
     }
     return s;
 }
+
+std::string effectiveEndpointUrl(const TranslatorConfig& cfg)
+{
+    const ProviderDef& def = findProviderDef(cfg.provider);
+    if (def.kind != ProviderKind::OpenAiCompatApi && def.kind != ProviderKind::GeminiApi)
+        return {};
+    std::string u = trimUtf8(cfg.baseUrl);
+    if (u.empty()) u = def.defaultEndpointOrCli;
+    return u;
+}
+
+std::wstring getEnvVarW(const wchar_t* name)
+{
+    DWORD needed = GetEnvironmentVariableW(name, nullptr, 0);
+    if (needed == 0) return {};
+    std::wstring buf(needed, L'\0');
+    DWORD got = GetEnvironmentVariableW(name, buf.data(), needed);
+    if (got == 0 || got >= needed) return {};
+    buf.resize(got);
+    return buf;
+}
+
+bool fileExistsW(const std::wstring& path)
+{
+    if (path.empty()) return false;
+    DWORD attr = GetFileAttributesW(path.c_str());
+    return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) == 0);
+}
+
+std::wstring resolveCliExecutableW(const std::string& providerId, const std::string& configuredExe)
+{
+    const ProviderDef& def = findProviderDef(providerId);
+    std::string reqUtf8 = trimUtf8(configuredExe);
+    if (reqUtf8.empty()) reqUtf8 = def.defaultEndpointOrCli;
+    std::wstring req = utf8ToWide(reqUtf8);
+
+    // Strip surrounding quotes if user pasted a quoted path
+    if (req.size() >= 2 && req.front() == L'\"' && req.back() == L'\"')
+    {
+        req = req.substr(1, req.size() - 2);
+    }
+    if (req.empty()) return {};
+
+    // Explicit path?
+    if (req.find(L'\\') != std::wstring::npos || req.find(L'/') != std::wstring::npos || req.find(L':') != std::wstring::npos)
+    {
+        if (fileExistsW(req)) return req;
+        if (fileExistsW(req + L".exe")) return req + L".exe";
+        if (fileExistsW(req + L".cmd")) return req + L".cmd";
+        return {};
+    }
+
+    // Search PATH (.exe then .cmd/.bat)
+    wchar_t foundBuf[MAX_PATH * 2]{};
+    if (SearchPathW(nullptr, req.c_str(), L".exe", static_cast<DWORD>(sizeof(foundBuf) / sizeof(foundBuf[0])), foundBuf, nullptr) > 0)
+        return std::wstring(foundBuf);
+    if (SearchPathW(nullptr, req.c_str(), L".cmd", static_cast<DWORD>(sizeof(foundBuf) / sizeof(foundBuf[0])), foundBuf, nullptr) > 0)
+        return std::wstring(foundBuf);
+    if (SearchPathW(nullptr, req.c_str(), L".bat", static_cast<DWORD>(sizeof(foundBuf) / sizeof(foundBuf[0])), foundBuf, nullptr) > 0)
+        return std::wstring(foundBuf);
+
+    // Common install locations for agy and grok when user hasn't restarted viewer after CLI install
+    if (def.kind == ProviderKind::AgyCli)
+    {
+        std::wstring localApp = getEnvVarW(L"LOCALAPPDATA");
+        if (!localApp.empty())
+        {
+            std::wstring p = localApp + L"\\agy\\bin\\agy.exe";
+            if (fileExistsW(p)) return p;
+        }
+    }
+    else if (def.kind == ProviderKind::GrokCli)
+    {
+        std::wstring userProf = getEnvVarW(L"USERPROFILE");
+        if (!userProf.empty())
+        {
+            std::wstring p = userProf + L"\\.grok\\bin\\grok.exe";
+            if (fileExistsW(p)) return p;
+        }
+    }
+    return {};
+}
+
+bool isConfigReadyForTranslation(const TranslatorConfig& cfg, std::string* outReason = nullptr)
+{
+    const ProviderDef& def = findProviderDef(cfg.provider);
+    switch (def.kind)
+    {
+        case ProviderKind::GeminiApi:
+            if (cfg.apiKey.empty())
+            {
+                if (outReason) *outReason = "Please paste your Gemini API key first.";
+                return false;
+            }
+            return true;
+
+        case ProviderKind::OpenAiCompatApi:
+            if (effectiveEndpointUrl(cfg).empty())
+            {
+                if (outReason) *outReason = "Please enter the API endpoint URL.";
+                return false;
+            }
+            if (def.apiKeyRequired && cfg.apiKey.empty())
+            {
+                if (outReason) *outReason = std::string("Please enter your ") + wideToUtf8(def.displayName) + " API key first.";
+                return false;
+            }
+            return true;
+
+        case ProviderKind::AgyCli:
+        case ProviderKind::GrokCli:
+            if (resolveCliExecutableW(def.id, cfg.cliCommand).empty())
+            {
+                if (outReason)
+                {
+                    *outReason = std::string("Could not locate '") +
+                                 (cfg.cliCommand.empty() ? def.defaultEndpointOrCli : cfg.cliCommand) +
+                                 "' on PATH or default install folder.";
+                }
+                return false;
+            }
+            return true;
+
+        case ProviderKind::CustomCli:
+            if (trimUtf8(cfg.cliCommand).empty())
+            {
+                if (outReason) *outReason = "Please enter a Custom CLI command template (e.g. claude -p {prompt}).";
+                return false;
+            }
+            return true;
+    }
+    return false;
+}
+
+std::atomic<bool>                 g_shuttingDown{false};
 
 std::mutex                        g_cfgMutex;
 TranslatorConfig                  g_cfg;
@@ -322,39 +713,135 @@ std::wstring getLangCacheTsvPath()
     return getSlipstreamAppDataDir() + L"\\gemini_translate_langs.tsv";
 }
 
+std::unordered_map<std::string, ProviderDraft> loadAllProviderDraftsFromDisk(const TranslatorConfig& activeCfg)
+{
+    std::wstring ini = getConfigIniPath();
+    std::unordered_map<std::string, ProviderDraft> drafts;
+    for (const auto& def : kProviders)
+    {
+        ProviderDraft d;
+        std::wstring wId = utf8ToWide(def.id);
+        wchar_t bufKey[512]{}, bufUrl[512]{}, bufCli[512]{}, bufModel[256]{};
+
+        GetPrivateProfileStringW(L"GeminiTranslate", (L"ApiKey_" + wId).c_str(), L"__unset__", bufKey, 512, ini.c_str());
+        GetPrivateProfileStringW(L"GeminiTranslate", (L"BaseUrl_" + wId).c_str(), L"__unset__", bufUrl, 512, ini.c_str());
+        GetPrivateProfileStringW(L"GeminiTranslate", (L"CliCommand_" + wId).c_str(), L"__unset__", bufCli, 512, ini.c_str());
+        GetPrivateProfileStringW(L"GeminiTranslate", (L"Model_" + wId).c_str(), L"__unset__", bufModel, 256, ini.c_str());
+
+        if (std::wcscmp(bufKey, L"__unset__") != 0) d.apiKey = trimUtf8(wideToUtf8(bufKey));
+        if (std::wcscmp(bufUrl, L"__unset__") != 0)
+            d.baseUrl = trimUtf8(wideToUtf8(bufUrl));
+        else if (def.kind == ProviderKind::GeminiApi || def.kind == ProviderKind::OpenAiCompatApi)
+            d.baseUrl = def.defaultEndpointOrCli;
+
+        if (std::wcscmp(bufCli, L"__unset__") != 0)
+            d.cliCommand = trimUtf8(wideToUtf8(bufCli));
+        else if (def.kind == ProviderKind::AgyCli || def.kind == ProviderKind::GrokCli || def.kind == ProviderKind::CustomCli)
+            d.cliCommand = def.defaultEndpointOrCli;
+
+        if (std::wcscmp(bufModel, L"__unset__") != 0)
+        {
+            std::string rawMod = trimUtf8(wideToUtf8(bufModel));
+            d.model = rawMod.empty() ? std::string() : normalizeModelForProvider(def.id, rawMod);
+        }
+        else
+        {
+            d.model = def.defaultModel;
+        }
+
+        drafts[def.id] = std::move(d);
+    }
+
+    // Active provider overrides with live active fields
+    auto& act = drafts[activeCfg.provider];
+    act.apiKey     = activeCfg.apiKey;
+    act.baseUrl    = activeCfg.baseUrl;
+    act.cliCommand = activeCfg.cliCommand;
+    act.model      = activeCfg.model;
+    return drafts;
+}
+
 void loadConfigFromDisk()
 {
     std::wstring ini = getConfigIniPath();
+    wchar_t bufProv[64]{};
     wchar_t bufKey[512]{};
+    wchar_t bufUrl[512]{};
+    wchar_t bufCli[512]{};
     wchar_t bufOut[128]{};
     wchar_t bufIn[128]{};
-    wchar_t bufModel[192]{};
+    wchar_t bufModel[256]{};
 
+    GetPrivateProfileStringW(L"GeminiTranslate", L"Provider", L"gemini", bufProv, 64, ini.c_str());
     GetPrivateProfileStringW(L"GeminiTranslate", L"ApiKey", L"", bufKey, 512, ini.c_str());
+    GetPrivateProfileStringW(L"GeminiTranslate", L"BaseUrl", L"", bufUrl, 512, ini.c_str());
+    GetPrivateProfileStringW(L"GeminiTranslate", L"CliCommand", L"", bufCli, 512, ini.c_str());
     GetPrivateProfileStringW(L"GeminiTranslate", L"OutgoingLanguage", L"Spanish", bufOut, 128, ini.c_str());
     GetPrivateProfileStringW(L"GeminiTranslate", L"IncomingLanguage", L"English", bufIn, 128, ini.c_str());
-    GetPrivateProfileStringW(L"GeminiTranslate", L"Model", L"gemini-3.5-flash-lite", bufModel, 192, ini.c_str());
+    GetPrivateProfileStringW(L"GeminiTranslate", L"Model", L"__unset__", bufModel, 256, ini.c_str());
     UINT nearby = GetPrivateProfileIntW(L"GeminiTranslate", L"TranslateNearbyChat", 1, ini.c_str());
 
+    const ProviderDef& def = findProviderDef(wideToUtf8(bufProv));
+
     std::lock_guard<std::mutex> lk(g_cfgMutex);
+    g_cfg.provider            = def.id;
     g_cfg.apiKey              = trimUtf8(wideToUtf8(bufKey));
+    g_cfg.baseUrl             = trimUtf8(wideToUtf8(bufUrl));
+    g_cfg.cliCommand          = trimUtf8(wideToUtf8(bufCli));
     g_cfg.outgoingLang        = trimUtf8(wideToUtf8(bufOut));
     g_cfg.incomingLang        = trimUtf8(wideToUtf8(bufIn));
-    g_cfg.model               = normalizeModelId(wideToUtf8(bufModel));
+
+    if (std::wcscmp(bufModel, L"__unset__") == 0)
+    {
+        g_cfg.model = def.defaultModel;
+    }
+    else
+    {
+        std::string rawMod = trimUtf8(wideToUtf8(bufModel));
+        g_cfg.model = rawMod.empty() ? std::string() : normalizeModelForProvider(def.id, rawMod);
+    }
+    if (g_cfg.baseUrl.empty() && (def.kind == ProviderKind::OpenAiCompatApi || def.kind == ProviderKind::GeminiApi))
+    {
+        g_cfg.baseUrl = def.defaultEndpointOrCli;
+    }
+    if (g_cfg.cliCommand.empty() &&
+        (def.kind == ProviderKind::AgyCli || def.kind == ProviderKind::GrokCli || def.kind == ProviderKind::CustomCli))
+    {
+        g_cfg.cliCommand = def.defaultEndpointOrCli;
+    }
+
     g_cfg.translateNearbyChat = (nearby != 0);
 
     if (g_cfg.outgoingLang.empty()) g_cfg.outgoingLang = "Spanish";
     if (g_cfg.incomingLang.empty()) g_cfg.incomingLang = "English";
 }
 
-void saveConfigToDisk(const TranslatorConfig& cfg)
+void saveConfigToDisk(const TranslatorConfig& cfg, const std::unordered_map<std::string, ProviderDraft>* drafts = nullptr)
 {
     std::wstring ini = getConfigIniPath();
+    const ProviderDef& def = findProviderDef(cfg.provider);
+    WritePrivateProfileStringW(L"GeminiTranslate", L"Provider", utf8ToWide(def.id).c_str(), ini.c_str());
     WritePrivateProfileStringW(L"GeminiTranslate", L"ApiKey", utf8ToWide(cfg.apiKey).c_str(), ini.c_str());
+    WritePrivateProfileStringW(L"GeminiTranslate", L"BaseUrl", utf8ToWide(cfg.baseUrl).c_str(), ini.c_str());
+    WritePrivateProfileStringW(L"GeminiTranslate", L"CliCommand", utf8ToWide(cfg.cliCommand).c_str(), ini.c_str());
     WritePrivateProfileStringW(L"GeminiTranslate", L"OutgoingLanguage", utf8ToWide(cfg.outgoingLang).c_str(), ini.c_str());
     WritePrivateProfileStringW(L"GeminiTranslate", L"IncomingLanguage", utf8ToWide(cfg.incomingLang).c_str(), ini.c_str());
-    WritePrivateProfileStringW(L"GeminiTranslate", L"Model", utf8ToWide(normalizeModelId(cfg.model)).c_str(), ini.c_str());
+    WritePrivateProfileStringW(L"GeminiTranslate", L"Model", utf8ToWide(normalizeModelForProvider(def.id, cfg.model)).c_str(), ini.c_str());
     WritePrivateProfileStringW(L"GeminiTranslate", L"TranslateNearbyChat", cfg.translateNearbyChat ? L"1" : L"0", ini.c_str());
+
+    if (drafts)
+    {
+        for (const auto& kv : *drafts)
+        {
+            std::wstring wId = utf8ToWide(kv.first);
+            const ProviderDraft& d = kv.second;
+            WritePrivateProfileStringW(L"GeminiTranslate", (L"ApiKey_" + wId).c_str(), utf8ToWide(d.apiKey).c_str(), ini.c_str());
+            WritePrivateProfileStringW(L"GeminiTranslate", (L"BaseUrl_" + wId).c_str(), utf8ToWide(d.baseUrl).c_str(), ini.c_str());
+            WritePrivateProfileStringW(L"GeminiTranslate", (L"CliCommand_" + wId).c_str(), utf8ToWide(d.cliCommand).c_str(), ini.c_str());
+            WritePrivateProfileStringW(L"GeminiTranslate", (L"Model_" + wId).c_str(),
+                                       utf8ToWide(normalizeModelForProvider(kv.first, d.model)).c_str(), ini.c_str());
+        }
+    }
 }
 
 void loadCacheFromDisk()
@@ -875,7 +1362,7 @@ bool callGeminiPrompt(
         return false;
     }
 
-    std::string primary = normalizeModelId(preferredModel);
+    std::string primary = normalizeModelForProvider("gemini", preferredModel);
     std::vector<std::string> models;
     models.push_back(primary);
     if (!strictModelOnly)
@@ -930,6 +1417,864 @@ bool callGeminiPrompt(
     return false;
 }
 
+std::string stripThinkTags(const std::string& raw)
+{
+    std::string s = trimUtf8(raw);
+    while (s.rfind("<think>", 0) == 0)
+    {
+        size_t end = s.find("</think>");
+        if (end == std::string::npos) break;
+        s = trimUtf8(std::string_view(s.data() + end + 8, s.size() - (end + 8)));
+    }
+    return s;
+}
+
+std::string extractJsonErrorMessage(const std::string& respBody)
+{
+    size_t msgPos = respBody.find("\"message\"");
+    if (msgPos != std::string::npos)
+    {
+        size_t colon = respBody.find(':', msgPos + 9);
+        size_t quote = (colon != std::string::npos) ? respBody.find('\"', colon + 1) : std::string::npos;
+        if (quote != std::string::npos)
+        {
+            size_t p = quote + 1;
+            std::string errMsg;
+            if (parseJsonStringLiteral(respBody, p, errMsg) && !errMsg.empty())
+                return errMsg;
+        }
+    }
+    size_t errPos = respBody.find("\"error\"");
+    if (errPos != std::string::npos)
+    {
+        size_t colon = respBody.find(':', errPos + 7);
+        size_t pos = colon;
+        if (pos != std::string::npos)
+        {
+            ++pos;
+            while (pos < respBody.size() && (respBody[pos] == ' ' || respBody[pos] == '\t' || respBody[pos] == '\r' || respBody[pos] == '\n'))
+                ++pos;
+            if (pos < respBody.size() && respBody[pos] == '\"')
+            {
+                ++pos;
+                std::string errMsg;
+                if (parseJsonStringLiteral(respBody, pos, errMsg) && !errMsg.empty())
+                    return errMsg;
+            }
+        }
+    }
+    return {};
+}
+
+bool extractOpenAIResponseText(const std::string& json, std::string& outText)
+{
+    outText.clear();
+    size_t searchPos = json.find("\"choices\"");
+    if (searchPos == std::string::npos) searchPos = 0;
+
+    size_t msgPos = json.find("\"message\"", searchPos);
+    if (msgPos != std::string::npos) searchPos = msgPos;
+
+    while (true)
+    {
+        size_t keyPos = json.find("\"content\"", searchPos);
+        if (keyPos == std::string::npos) break;
+
+        size_t colon = keyPos + 9;
+        while (colon < json.size() && (json[colon] == ' ' || json[colon] == '\t' || json[colon] == '\r' || json[colon] == '\n'))
+            ++colon;
+        if (colon >= json.size() || json[colon] != ':')
+        {
+            searchPos = keyPos + 9;
+            continue;
+        }
+
+        size_t valPos = colon + 1;
+        while (valPos < json.size() && (json[valPos] == ' ' || json[valPos] == '\t' || json[valPos] == '\r' || json[valPos] == '\n'))
+            ++valPos;
+        if (valPos >= json.size()) break;
+
+        if (json[valPos] == '\"')
+        {
+            size_t p = valPos + 1;
+            std::string candidate;
+            if (!parseJsonStringLiteral(json, p, candidate)) break;
+            candidate = stripThinkTags(candidate);
+            if (!candidate.empty())
+            {
+                outText = candidate;
+                return true;
+            }
+            searchPos = p;
+            continue;
+        }
+        searchPos = valPos + 1;
+    }
+    return false;
+}
+
+struct OpenAiWinHttp
+{
+    HINTERNET     hSession = nullptr;
+    HINTERNET     hConnect = nullptr;
+    std::wstring  host;
+    INTERNET_PORT port = 0;
+    bool          https = true;
+
+    ~OpenAiWinHttp() { reset(); }
+
+    void reset()
+    {
+        if (hConnect)
+        {
+            WinHttpCloseHandle(hConnect);
+            hConnect = nullptr;
+        }
+        if (hSession)
+        {
+            WinHttpCloseHandle(hSession);
+            hSession = nullptr;
+        }
+        host.clear();
+        port = 0;
+    }
+
+    bool ensureConnected(const std::wstring& targetHost, INTERNET_PORT targetPort, bool targetHttps)
+    {
+        if (hConnect && (host != targetHost || port != targetPort || https != targetHttps))
+        {
+            WinHttpCloseHandle(hConnect);
+            hConnect = nullptr;
+        }
+        if (!hSession)
+        {
+            hSession = WinHttpOpen(L"SlipstreamAiTranslator/3.0",
+                                   WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                   WINHTTP_NO_PROXY_NAME,
+                                   WINHTTP_NO_PROXY_BYPASS, 0);
+            if (!hSession) return false;
+        }
+        if (!hConnect)
+        {
+            hConnect = WinHttpConnect(hSession, targetHost.c_str(), targetPort, 0);
+            if (!hConnect) return false;
+            host  = targetHost;
+            port  = targetPort;
+            https = targetHttps;
+        }
+        return true;
+    }
+};
+
+bool endsWithAsciiCI(std::wstring_view s, std::wstring_view suffix)
+{
+    if (s.size() < suffix.size()) return false;
+    size_t off = s.size() - suffix.size();
+    for (size_t i = 0; i < suffix.size(); ++i)
+    {
+        wchar_t a = s[off + i], b = suffix[i];
+        if (a >= L'A' && a <= L'Z') a = static_cast<wchar_t>(a - L'A' + L'a');
+        if (b >= L'A' && b <= L'Z') b = static_cast<wchar_t>(b - L'A' + L'a');
+        if (a != b) return false;
+    }
+    return true;
+}
+
+bool callOpenAICompatPrompt(
+    const TranslatorConfig& cfg,
+    const ProviderDef& def,
+    const std::string& prompt,
+    bool isUrgentOutgoing,
+    std::string& outText,
+    std::string* outModelUsed,
+    std::string* outError)
+{
+    outText.clear();
+    if (def.apiKeyRequired && cfg.apiKey.empty())
+    {
+        if (outError) *outError = std::string("No ") + wideToUtf8(def.displayName) + " API key configured.";
+        return false;
+    }
+
+    std::string urlUtf8 = effectiveEndpointUrl(cfg);
+    if (urlUtf8.empty())
+    {
+        if (outError) *outError = "No API endpoint URL configured.";
+        return false;
+    }
+    if (urlUtf8.find("://") == std::string::npos)
+    {
+        urlUtf8 = "http://" + urlUtf8;
+    }
+
+    std::wstring wUrl = utf8ToWide(urlUtf8);
+    wchar_t hostBuf[256]{};
+    wchar_t pathBuf[1024]{};
+    wchar_t extraBuf[512]{};
+    URL_COMPONENTSW uc{};
+    uc.dwStructSize     = sizeof(uc);
+    uc.lpszHostName     = hostBuf;
+    uc.dwHostNameLength = static_cast<DWORD>(sizeof(hostBuf) / sizeof(hostBuf[0]));
+    uc.lpszUrlPath      = pathBuf;
+    uc.dwUrlPathLength  = static_cast<DWORD>(sizeof(pathBuf) / sizeof(pathBuf[0]));
+    uc.lpszExtraInfo    = extraBuf;
+    uc.dwExtraInfoLength = static_cast<DWORD>(sizeof(extraBuf) / sizeof(extraBuf[0]));
+
+    if (!WinHttpCrackUrl(wUrl.c_str(), 0, 0, &uc) || uc.dwHostNameLength == 0)
+    {
+        if (outError) *outError = "Invalid API endpoint URL: " + urlUtf8;
+        return false;
+    }
+
+    const bool isHttps = (uc.nScheme == INTERNET_SCHEME_HTTPS);
+    if (uc.nScheme != INTERNET_SCHEME_HTTPS && uc.nScheme != INTERNET_SCHEME_HTTP)
+    {
+        if (outError) *outError = "Unsupported URL scheme in endpoint: " + urlUtf8;
+        return false;
+    }
+
+    std::wstring urlPath(pathBuf);
+    if (urlPath.empty() || urlPath == L"/")
+    {
+        urlPath = L"/v1/chat/completions";
+    }
+    else if (!endsWithAsciiCI(urlPath, L"/chat/completions") && !endsWithAsciiCI(urlPath, L"/completions"))
+    {
+        if (urlPath.back() == L'/') urlPath.pop_back();
+        if (endsWithAsciiCI(urlPath, L"/v1"))
+            urlPath += L"/chat/completions";
+        else
+            urlPath += L"/v1/chat/completions";
+    }
+    if (extraBuf[0] != L'\0')
+    {
+        urlPath += extraBuf;
+    }
+
+    std::string model = normalizeModelForProvider(def.id, cfg.model);
+    if (model.empty()) model = def.defaultModel;
+
+    std::string body = "{\"model\":\"" + jsonEscape(model) +
+                       "\",\"temperature\":0.1,\"messages\":[{\"role\":\"user\",\"content\":\"" +
+                       jsonEscape(prompt) + "\"}]}";
+
+    std::wstring headers = L"Content-Type: application/json; charset=utf-8\r\n";
+    if (!cfg.apiKey.empty())
+    {
+        headers += L"Authorization: Bearer " + utf8ToWide(cfg.apiKey) + L"\r\n";
+    }
+    if (std::string_view(def.id) == "openrouter_api")
+    {
+        headers += L"X-Title: Slipstream Dog Edition\r\n";
+    }
+
+    const bool isLocal = (std::string_view(def.id) == "openai_compat");
+    DWORD recvTimeoutMs = isLocal ? 25000u : (isUrgentOutgoing ? 8000u : 12000u);
+
+    thread_local OpenAiWinHttp httpClient;
+    int httpStatus = 0;
+    std::string respBody;
+
+    for (int attempt = 0; attempt < 2; ++attempt)
+    {
+        if (!httpClient.ensureConnected(hostBuf, uc.nPort, isHttps))
+        {
+            httpClient.reset();
+            if (outError) *outError = "WinHTTP connection init failed";
+            return false;
+        }
+
+        HINTERNET hRequest = WinHttpOpenRequest(
+            httpClient.hConnect,
+            L"POST",
+            urlPath.c_str(),
+            nullptr,
+            WINHTTP_NO_REFERER,
+            WINHTTP_DEFAULT_ACCEPT_TYPES,
+            isHttps ? WINHTTP_FLAG_SECURE : 0);
+        if (!hRequest)
+        {
+            httpClient.reset();
+            if (outError) *outError = "WinHttpOpenRequest failed";
+            return false;
+        }
+
+        WinHttpSetTimeouts(hRequest, 3000, 4000, 6000, static_cast<int>(recvTimeoutMs));
+
+        BOOL ok = WinHttpSendRequest(hRequest,
+                                     headers.c_str(), static_cast<DWORD>(headers.size()),
+                                     const_cast<char*>(body.data()),
+                                     static_cast<DWORD>(body.size()),
+                                     static_cast<DWORD>(body.size()), 0) &&
+                  WinHttpReceiveResponse(hRequest, nullptr);
+        if (!ok)
+        {
+            DWORD gle = GetLastError();
+            WinHttpCloseHandle(hRequest);
+            if (gle == ERROR_WINHTTP_TIMEOUT)
+            {
+                if (outError) *outError = std::string(wideToUtf8(def.displayName)) + " timed out";
+                return false;
+            }
+            httpClient.reset();
+            if (attempt == 0) continue;
+            if (outError) *outError = "Network request failed (" + std::to_string(gle) + ")";
+            return false;
+        }
+
+        DWORD statusCode = 0;
+        DWORD statusSize = sizeof(statusCode);
+        WinHttpQueryHeaders(hRequest,
+                            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                            WINHTTP_HEADER_NAME_BY_INDEX,
+                            &statusCode, &statusSize, WINHTTP_NO_HEADER_INDEX);
+        httpStatus = static_cast<int>(statusCode);
+
+        respBody.clear();
+        DWORD avail = 0;
+        while (WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0)
+        {
+            size_t oldSize = respBody.size();
+            respBody.resize(oldSize + avail);
+            DWORD readBytes = 0;
+            if (WinHttpReadData(hRequest, respBody.data() + oldSize, avail, &readBytes))
+                respBody.resize(oldSize + readBytes);
+            else
+            {
+                respBody.resize(oldSize);
+                break;
+            }
+        }
+        WinHttpCloseHandle(hRequest);
+        break;
+    }
+
+    if (httpStatus == 200)
+    {
+        if (extractOpenAIResponseText(respBody, outText) && !outText.empty())
+        {
+            if (outModelUsed) *outModelUsed = model;
+            return true;
+        }
+        if (outError) *outError = std::string("Empty response from ") + wideToUtf8(def.displayName);
+        return false;
+    }
+
+    std::string rawErr = "HTTP " + std::to_string(httpStatus);
+    std::string msg = extractJsonErrorMessage(respBody);
+    if (!msg.empty()) rawErr += ": " + msg;
+    if (outError) *outError = rawErr;
+    return false;
+}
+
+std::wstring quoteWinArgW(const std::wstring& arg)
+{
+    if (!arg.empty() && arg.find_first_of(L" \t\n\v\"") == std::wstring::npos)
+    {
+        return arg;
+    }
+    std::wstring out;
+    out.push_back(L'\"');
+    for (auto it = arg.begin(); ; ++it)
+    {
+        size_t numBackslashes = 0;
+        while (it != arg.end() && *it == L'\\')
+        {
+            ++it;
+            ++numBackslashes;
+        }
+        if (it == arg.end())
+        {
+            out.append(numBackslashes * 2, L'\\');
+            break;
+        }
+        else if (*it == L'\"')
+        {
+            out.append(numBackslashes * 2 + 1, L'\\');
+            out.push_back(L'\"');
+        }
+        else
+        {
+            out.append(numBackslashes, L'\\');
+            out.push_back(*it);
+        }
+    }
+    out.push_back(L'\"');
+    return out;
+}
+
+std::string stripAnsiEscapes(std::string_view sv)
+{
+    std::string out;
+    out.reserve(sv.size());
+    for (size_t i = 0; i < sv.size(); ++i)
+    {
+        unsigned char c = static_cast<unsigned char>(sv[i]);
+        if (c == 0x1B && i + 1 < sv.size())
+        {
+            char next = sv[i + 1];
+            if (next == '[')
+            {
+                i += 2;
+                while (i < sv.size() && (static_cast<unsigned char>(sv[i]) < 0x40 || static_cast<unsigned char>(sv[i]) > 0x7E))
+                    ++i;
+                continue;
+            }
+            if (next == ']')
+            {
+                i += 2;
+                while (i < sv.size() && sv[i] != '\x07')
+                {
+                    if (sv[i] == 0x1B && i + 1 < sv.size() && sv[i + 1] == '\\')
+                    {
+                        ++i;
+                        break;
+                    }
+                    ++i;
+                }
+                continue;
+            }
+        }
+        if (c != '\r')
+        {
+            out.push_back(static_cast<char>(c));
+        }
+    }
+    return out;
+}
+
+struct TempPromptFileW
+{
+    std::wstring path;
+    ~TempPromptFileW()
+    {
+        if (!path.empty())
+        {
+            DeleteFileW(path.c_str());
+        }
+    }
+    bool create(const std::string& utf8Content)
+    {
+        wchar_t tmpDir[MAX_PATH]{};
+        DWORD len = GetTempPathW(MAX_PATH, tmpDir);
+        if (len == 0 || len >= MAX_PATH) return false;
+        static std::atomic<uint64_t> s_seq{0};
+        uint64_t seq = s_seq.fetch_add(1, std::memory_order_relaxed);
+        wchar_t fileName[128]{};
+        std::swprintf(fileName, 128, L"slipstream_xl8_%lu_%lu_%llu.txt",
+                      static_cast<unsigned long>(GetCurrentProcessId()),
+                      static_cast<unsigned long>(GetCurrentThreadId()),
+                      static_cast<unsigned long long>(seq));
+        path = std::wstring(tmpDir) + fileName;
+
+        HANDLE hFile = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                   CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, nullptr);
+        if (hFile == INVALID_HANDLE_VALUE)
+        {
+            path.clear();
+            return false;
+        }
+        DWORD total = 0;
+        const DWORD size = static_cast<DWORD>(utf8Content.size());
+        while (total < size)
+        {
+            DWORD written = 0;
+            if (!WriteFile(hFile, utf8Content.data() + total, size - total, &written, nullptr) || written == 0)
+            {
+                CloseHandle(hFile);
+                DeleteFileW(path.c_str());
+                path.clear();
+                return false;
+            }
+            total += written;
+        }
+        CloseHandle(hFile);
+        return true;
+    }
+};
+
+std::wstring getSafeCliWorkDirW()
+{
+    wchar_t tmpDir[MAX_PATH]{};
+    DWORD len = GetTempPathW(MAX_PATH, tmpDir);
+    if (len == 0 || len >= MAX_PATH) return {};
+    std::wstring dir = std::wstring(tmpDir) + L"slipstream_xl8_cwd";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
+}
+
+std::wstring replaceAllW(std::wstring text, const std::wstring& needle, const std::wstring& repl)
+{
+    if (needle.empty()) return text;
+    size_t pos = 0;
+    while ((pos = text.find(needle, pos)) != std::wstring::npos)
+    {
+        text.replace(pos, needle.size(), repl);
+        pos += repl.size();
+    }
+    return text;
+}
+
+bool runHiddenProcessUtf8(
+    const std::wstring& cmdLine,
+    const std::wstring& workDir,
+    const std::string* stdinData,
+    DWORD timeoutMs,
+    std::string& outStdout,
+    std::string& outError)
+{
+    outStdout.clear();
+    outError.clear();
+
+    SECURITY_ATTRIBUTES sa{};
+    sa.nLength        = sizeof(sa);
+    sa.bInheritHandle = TRUE;
+
+    HANDLE hOutRead = nullptr, hOutWrite = nullptr;
+    HANDLE hErrRead = nullptr, hErrWrite = nullptr;
+    if (!CreatePipe(&hOutRead, &hOutWrite, &sa, 0))
+    {
+        outError = "CreatePipe(stdout) failed";
+        return false;
+    }
+    if (!CreatePipe(&hErrRead, &hErrWrite, &sa, 0))
+    {
+        CloseHandle(hOutRead);
+        CloseHandle(hOutWrite);
+        outError = "CreatePipe(stderr) failed";
+        return false;
+    }
+    SetHandleInformation(hOutRead, HANDLE_FLAG_INHERIT, 0);
+    SetHandleInformation(hErrRead, HANDLE_FLAG_INHERIT, 0);
+
+    HANDLE hInRead = nullptr, hInWrite = nullptr;
+    if (stdinData != nullptr)
+    {
+        if (!CreatePipe(&hInRead, &hInWrite, &sa, 0))
+        {
+            CloseHandle(hOutRead); CloseHandle(hOutWrite);
+            CloseHandle(hErrRead); CloseHandle(hErrWrite);
+            outError = "CreatePipe(stdin) failed";
+            return false;
+        }
+        SetHandleInformation(hInWrite, HANDLE_FLAG_INHERIT, 0);
+    }
+    else
+    {
+        hInRead = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                              &sa, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+
+    STARTUPINFOW si{};
+    si.cb          = sizeof(si);
+    si.dwFlags     = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    si.hStdInput   = hInRead;
+    si.hStdOutput  = hOutWrite;
+    si.hStdError   = hErrWrite;
+
+    PROCESS_INFORMATION pi{};
+    std::wstring mutCmd = cmdLine;
+    const wchar_t* cwdPtr = workDir.empty() ? nullptr : workDir.c_str();
+    BOOL created = CreateProcessW(
+        nullptr, mutCmd.data(), nullptr, nullptr, TRUE,
+        CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, nullptr, cwdPtr, &si, &pi);
+
+    if (!created)
+    {
+        DWORD gle = GetLastError();
+        if (gle == ERROR_FILE_NOT_FOUND || gle == ERROR_BAD_EXE_FORMAT || gle == ERROR_INVALID_PARAMETER)
+        {
+            std::wstring wrapped = L"cmd.exe /d /s /c \"" + cmdLine + L"\"";
+            created = CreateProcessW(
+                nullptr, wrapped.data(), nullptr, nullptr, TRUE,
+                CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT, nullptr, cwdPtr, &si, &pi);
+        }
+    }
+
+    // Parent closes child ends immediately so EOF triggers cleanly on exit
+    if (hOutWrite) { CloseHandle(hOutWrite); hOutWrite = nullptr; }
+    if (hErrWrite) { CloseHandle(hErrWrite); hErrWrite = nullptr; }
+    if (hInRead && hInRead != INVALID_HANDLE_VALUE) { CloseHandle(hInRead); hInRead = nullptr; }
+
+    if (!created)
+    {
+        DWORD gle = GetLastError();
+        if (hInWrite) CloseHandle(hInWrite);
+        CloseHandle(hOutRead);
+        CloseHandle(hErrRead);
+        outError = "Failed to launch CLI process (Win32 error " + std::to_string(gle) + ")";
+        return false;
+    }
+
+    std::string rawOut, rawErr;
+    auto drainPipe = [](HANDLE hPipe, std::string* dst) {
+        char buf[4096];
+        DWORD readBytes = 0;
+        while (ReadFile(hPipe, buf, sizeof(buf), &readBytes, nullptr) && readBytes > 0)
+        {
+            if (dst->size() < 262144)
+            {
+                dst->append(buf, readBytes);
+            }
+        }
+    };
+
+    std::thread stdinWriter;
+    if (hInWrite)
+    {
+        std::string payload = stdinData ? *stdinData : std::string();
+        stdinWriter = std::thread([hInWrite, payload = std::move(payload)]() {
+            size_t off = 0;
+            while (off < payload.size())
+            {
+                DWORD chunk = static_cast<DWORD>(std::min<size_t>(payload.size() - off, 32768));
+                DWORD written = 0;
+                if (!WriteFile(hInWrite, payload.data() + off, chunk, &written, nullptr) || written == 0)
+                    break;
+                off += written;
+            }
+            CloseHandle(hInWrite);
+        });
+    }
+
+    std::thread outThread(drainPipe, hOutRead, &rawOut);
+    std::thread errThread(drainPipe, hErrRead, &rawErr);
+
+    bool timedOut = false;
+    bool aborted  = false;
+    const ULONGLONG t0 = GetTickCount64();
+    while (true)
+    {
+        DWORD w = WaitForSingleObject(pi.hProcess, 50);
+        if (w == WAIT_OBJECT_0) break;
+        if (g_shuttingDown.load(std::memory_order_relaxed))
+        {
+            aborted = true;
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 500);
+            break;
+        }
+        if (GetTickCount64() - t0 >= timeoutMs)
+        {
+            timedOut = true;
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 500);
+            break;
+        }
+    }
+
+    DWORD exitCode = 1;
+    GetExitCodeProcess(pi.hProcess, &exitCode);
+
+    if (stdinWriter.joinable()) stdinWriter.join();
+    outThread.join();
+    errThread.join();
+
+    CloseHandle(hOutRead);
+    CloseHandle(hErrRead);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+
+    std::string cleanOut = trimUtf8(stripAnsiEscapes(rawOut));
+    std::string cleanErr = trimUtf8(stripAnsiEscapes(rawErr));
+
+    if (aborted)
+    {
+        outError = "Viewer shutting down";
+        return false;
+    }
+    if (timedOut)
+    {
+        outError = "CLI timed out after " + std::to_string(timeoutMs / 1000) + " s";
+        if (!cleanErr.empty()) outError += " (" + cleanErr.substr(0, 180) + ")";
+        return false;
+    }
+    if (exitCode != 0)
+    {
+        outError = "CLI exited with code " + std::to_string(exitCode);
+        std::string detail = !cleanErr.empty() ? cleanErr : cleanOut;
+        if (!detail.empty()) outError += ": " + detail.substr(0, 220);
+        return false;
+    }
+
+    outStdout = cleanOut;
+    if (outStdout.empty())
+    {
+        outError = !cleanErr.empty() ? ("CLI returned empty stdout: " + cleanErr.substr(0, 200))
+                                     : "CLI returned empty output";
+        return false;
+    }
+    return true;
+}
+
+bool hasExplicitAgyEffortSuffix(const std::string& model)
+{
+    static const char* const kSuffixes[] = { "-low", "-medium", "-high", "-xhigh", "-none", "-max" };
+    std::string lower = model;
+    for (char& c : lower)
+    {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    for (const char* sfx : kSuffixes)
+    {
+        size_t len = std::strlen(sfx);
+        if (lower.size() >= len && lower.compare(lower.size() - len, len, sfx) == 0)
+            return true;
+    }
+    return false;
+}
+
+bool callCliProviderPrompt(
+    const TranslatorConfig& cfg,
+    const ProviderDef& def,
+    const std::string& prompt,
+    bool isUrgentOutgoing,
+    std::string& outText,
+    std::string* outModelUsed,
+    std::string* outError)
+{
+    outText.clear();
+    std::string model = normalizeModelForProvider(def.id, cfg.model);
+    DWORD timeoutMs = isUrgentOutgoing ? 45000u : 55000u;
+    std::wstring workDir = getSafeCliWorkDirW();
+
+    if (def.kind == ProviderKind::AgyCli)
+    {
+        std::wstring exe = resolveCliExecutableW(def.id, cfg.cliCommand);
+        if (exe.empty())
+        {
+            if (outError) *outError = "Antigravity CLI (agy) not found on PATH or %LOCALAPPDATA%\\agy\\bin\\agy.exe";
+            return false;
+        }
+        std::wstring cmd = quoteWinArgW(exe) +
+                           L" --output-format text --disable-slash-commands --print-timeout " +
+                           (isUrgentOutgoing ? L"40s" : L"50s");
+        if (!model.empty())
+        {
+            cmd += L" --model " + quoteWinArgW(utf8ToWide(model));
+        }
+        if (model.empty() || !hasExplicitAgyEffortSuffix(model))
+        {
+            cmd += L" --effort low";
+        }
+        // CRITICAL: -p must immediately precede the prompt argument (never put flags after -p).
+        cmd += L" -p " + quoteWinArgW(utf8ToWide(prompt));
+
+        std::string localErr;
+        if (!runHiddenProcessUtf8(cmd, workDir, nullptr, timeoutMs, outText, localErr))
+        {
+            if (outError) *outError = localErr;
+            return false;
+        }
+        outText = stripThinkTags(outText);
+        if (outModelUsed) *outModelUsed = model.empty() ? "agy-default" : model;
+        return !outText.empty();
+    }
+
+    if (def.kind == ProviderKind::GrokCli)
+    {
+        std::wstring exe = resolveCliExecutableW(def.id, cfg.cliCommand);
+        if (exe.empty())
+        {
+            if (outError) *outError = "Grok CLI (grok) not found on PATH or %USERPROFILE%\\.grok\\bin\\grok.exe";
+            return false;
+        }
+        TempPromptFileW tmpPrompt;
+        if (!tmpPrompt.create(prompt))
+        {
+            if (outError) *outError = "Failed to create temporary prompt file for Grok CLI";
+            return false;
+        }
+        std::wstring cmd = quoteWinArgW(exe) +
+                           L" --output-format plain --max-turns 1 --no-plan --no-subagents --disable-web-search";
+        if (!model.empty())
+        {
+            cmd += L" --model " + quoteWinArgW(utf8ToWide(model));
+        }
+        cmd += L" --prompt-file " + quoteWinArgW(tmpPrompt.path);
+
+        std::string localErr;
+        bool ok = runHiddenProcessUtf8(cmd, workDir, nullptr, timeoutMs, outText, localErr);
+        if (!ok)
+        {
+            if (outError) *outError = localErr;
+            return false;
+        }
+        outText = stripThinkTags(outText);
+        if (outModelUsed) *outModelUsed = model.empty() ? "grok-default" : model;
+        return !outText.empty();
+    }
+
+    // Custom CLI template
+    std::string tmplUtf8 = trimUtf8(cfg.cliCommand);
+    if (tmplUtf8.empty())
+    {
+        if (outError) *outError = "Custom CLI command template is empty.";
+        return false;
+    }
+    std::wstring cmd = utf8ToWide(tmplUtf8);
+    cmd = replaceAllW(cmd, L"{model}", model.empty() ? std::wstring() : quoteWinArgW(utf8ToWide(model)));
+
+    TempPromptFileW tmpPrompt;
+    const std::string* stdinPtr = nullptr;
+    if (cmd.find(L"{prompt_file}") != std::wstring::npos)
+    {
+        if (!tmpPrompt.create(prompt))
+        {
+            if (outError) *outError = "Failed to create temporary prompt file for Custom CLI";
+            return false;
+        }
+        cmd = replaceAllW(cmd, L"{prompt_file}", quoteWinArgW(tmpPrompt.path));
+    }
+    else if (cmd.find(L"{prompt}") != std::wstring::npos)
+    {
+        cmd = replaceAllW(cmd, L"{prompt}", quoteWinArgW(utf8ToWide(prompt)));
+    }
+    else
+    {
+        stdinPtr = &prompt;
+    }
+
+    std::string localErr;
+    if (!runHiddenProcessUtf8(cmd, workDir, stdinPtr, timeoutMs, outText, localErr))
+    {
+        if (outError) *outError = localErr;
+        return false;
+    }
+    outText = stripThinkTags(outText);
+    if (outModelUsed) *outModelUsed = model.empty() ? "custom-cli" : model;
+    return !outText.empty();
+}
+
+bool callTranslatorPrompt(
+    const TranslatorConfig& cfg,
+    const std::string& prompt,
+    bool isUrgentOutgoing,
+    bool strictModelOnly,
+    std::string& outText,
+    std::string* outModelUsed = nullptr,
+    std::string* outError = nullptr)
+{
+    const ProviderDef& def = findProviderDef(cfg.provider);
+    switch (def.kind)
+    {
+        case ProviderKind::GeminiApi:
+            return callGeminiPrompt(
+                cfg.apiKey, cfg.model, prompt, isUrgentOutgoing, strictModelOnly, outText, outModelUsed, outError);
+        case ProviderKind::OpenAiCompatApi:
+            return callOpenAICompatPrompt(
+                cfg, def, prompt, isUrgentOutgoing, outText, outModelUsed, outError);
+        case ProviderKind::AgyCli:
+        case ProviderKind::GrokCli:
+        case ProviderKind::CustomCli:
+            return callCliProviderPrompt(
+                cfg, def, prompt, isUrgentOutgoing, outText, outModelUsed, outError);
+    }
+    if (outError) *outError = "Unknown translation provider.";
+    return false;
+}
+
 // Strip leading "[[LANG:...]]" tag if present, extracting the detected language name.
 std::string extractLangTagAndStrip(const std::string& raw, std::string& outDetectedLang)
 {
@@ -958,8 +2303,7 @@ std::string extractLangTagAndStrip(const std::string& raw, std::string& outDetec
 
 // Translate a single chat message into targetLang
 bool translateSingleText(
-    const std::string& apiKey,
-    const std::string& preferredModel,
+    const TranslatorConfig& cfg,
     const std::string& targetLang,
     const std::string& text,
     bool isUrgentOutgoing,
@@ -978,14 +2322,13 @@ bool translateSingleText(
         "- Output ONLY the translated message text itself, with no quotes, no prefixes, and no explanation.\n\n"
         "Message:\n" + text;
 
-    return callGeminiPrompt(
-        apiKey, preferredModel, prompt, isUrgentOutgoing, strictModelOnly, outTranslated, outModelUsed, outError);
+    return callTranslatorPrompt(
+        cfg, prompt, isUrgentOutgoing, strictModelOnly, outTranslated, outModelUsed, outError);
 }
 
 // Translate a single incoming message into targetLang AND detect its source language in one API call
 bool translateIncomingSingleWithDetect(
-    const std::string& apiKey,
-    const std::string& preferredModel,
+    const TranslatorConfig& cfg,
     const std::string& targetLang,
     const std::string& text,
     std::string& outTranslated,
@@ -1009,7 +2352,7 @@ bool translateIncomingSingleWithDetect(
         "Message:\n" + text;
 
     std::string raw;
-    if (!callGeminiPrompt(apiKey, preferredModel, prompt, false, false, raw, nullptr, outError) || raw.empty())
+    if (!callTranslatorPrompt(cfg, prompt, false, false, raw, nullptr, outError) || raw.empty())
         return false;
 
     outTranslated = extractLangTagAndStrip(raw, outDetectedLang);
@@ -1018,8 +2361,7 @@ bool translateIncomingSingleWithDetect(
 
 // Single-shot fallback when Language Match is ON and we have a recent incoming message whose language wasn't cached yet
 bool translateOutgoingMatchingReference(
-    const std::string& apiKey,
-    const std::string& preferredModel,
+    const TranslatorConfig& cfg,
     const std::string& referenceIncomingText,
     const std::string& fallbackTargetLang,
     const std::string& outgoingBody,
@@ -1044,7 +2386,7 @@ bool translateOutgoingMatchingReference(
         "Outgoing Reply:\n" + outgoingBody;
 
     std::string raw;
-    if (!callGeminiPrompt(apiKey, preferredModel, prompt, true, false, raw, nullptr, outError) || raw.empty())
+    if (!callTranslatorPrompt(cfg, prompt, true, false, raw, nullptr, outError) || raw.empty())
         return false;
 
     outTranslated = extractLangTagAndStrip(raw, outDetectedLang);
@@ -1053,8 +2395,7 @@ bool translateOutgoingMatchingReference(
 
 // Lightweight language-only detector for proactive background detection when Lang Match is toggled ON
 bool detectLanguageOnly(
-    const std::string& apiKey,
-    const std::string& preferredModel,
+    const TranslatorConfig& cfg,
     const std::string& text,
     std::string& outDetectedLang)
 {
@@ -1066,7 +2407,7 @@ bool detectLanguageOnly(
         "Message:\n" + text;
 
     std::string raw;
-    if (!callGeminiPrompt(apiKey, preferredModel, prompt, false, false, raw))
+    if (!callTranslatorPrompt(cfg, prompt, false, false, raw))
         return false;
 
     extractLangTagAndStrip(raw, outDetectedLang);
@@ -1087,10 +2428,9 @@ struct DetectedLangEntry
     std::string detectedLang;
 };
 
-// Translate a batch of incoming messages into targetLang in a single API call, capturing detected languages
+// Translate a batch of incoming messages into targetLang in a single API/CLI call, capturing detected languages
 void translateIncomingBatch(
-    const std::string& apiKey,
-    const std::string& preferredModel,
+    const TranslatorConfig& cfg,
     const std::string& targetLang,
     const std::vector<IncomingJob>& batch,
     std::vector<std::pair<std::string, std::string>>& outCacheEntries,
@@ -1098,12 +2438,12 @@ void translateIncomingBatch(
 {
     outCacheEntries.clear();
     outDetectedLangs.clear();
-    if (batch.empty() || apiKey.empty()) return;
+    if (batch.empty() || !isConfigReadyForTranslation(cfg)) return;
 
     if (batch.size() == 1)
     {
         std::string xl8, detLang, err;
-        if (translateIncomingSingleWithDetect(apiKey, preferredModel, targetLang, batch[0].body, xl8, detLang, &err) && !xl8.empty())
+        if (translateIncomingSingleWithDetect(cfg, targetLang, batch[0].body, xl8, detLang, &err) && !xl8.empty())
         {
             outCacheEntries.emplace_back(targetLang + "\n" + batch[0].body, xl8);
             if (!detLang.empty())
@@ -1137,7 +2477,7 @@ void translateIncomingBatch(
     }
 
     std::string resp, batchErr;
-    if (callGeminiPrompt(apiKey, preferredModel, prompt, false, false, resp, nullptr, &batchErr) && !resp.empty())
+    if (callTranslatorPrompt(cfg, prompt, false, false, resp, nullptr, &batchErr) && !resp.empty())
     {
         for (size_t i = 0; i < batch.size(); ++i)
         {
@@ -1218,7 +2558,6 @@ std::deque<OutgoingChatJob> g_readyOutChats;
 
 std::atomic<HWND>           g_mainPumpHwnd{nullptr};
 std::atomic<HWND>           g_settingsHwnd{nullptr};
-std::atomic<bool>           g_shuttingDown{false};
 std::once_flag              g_outWorkerOnce;
 std::once_flag              g_inWorkersOnce;
 std::once_flag              g_settingsThreadOnce;
@@ -1350,13 +2689,13 @@ void outgoingWorkerMain()
 
                 if (!matchLang.empty())
                 {
-                    ok = translateSingleText(cfg.apiKey, cfg.model, matchLang, body, true, translated, nullptr, &outErr);
+                    ok = translateSingleText(cfg, matchLang, body, true, translated, nullptr, &outErr);
                 }
                 else if (!outIM.lastIncomingBody.empty())
                 {
                     std::string detLang;
                     ok = translateOutgoingMatchingReference(
-                        cfg.apiKey, cfg.model, outIM.lastIncomingBody, cfg.outgoingLang, body, translated, detLang, &outErr);
+                        cfg, outIM.lastIncomingBody, cfg.outgoingLang, body, translated, detLang, &outErr);
                     if (!detLang.empty())
                     {
                         updateDetectedLangForHistory(outIM.chatHistory, detLang);
@@ -1369,12 +2708,12 @@ void outgoingWorkerMain()
                 }
                 else
                 {
-                    ok = translateSingleText(cfg.apiKey, cfg.model, cfg.outgoingLang, body, true, translated, nullptr, &outErr);
+                    ok = translateSingleText(cfg, cfg.outgoingLang, body, true, translated, nullptr, &outErr);
                 }
             }
             else
             {
-                ok = translateSingleText(cfg.apiKey, cfg.model, cfg.outgoingLang, body, true, translated, nullptr, &outErr);
+                ok = translateSingleText(cfg, cfg.outgoingLang, body, true, translated, nullptr, &outErr);
             }
 
             if (!ok && !outErr.empty())
@@ -1405,7 +2744,7 @@ void outgoingWorkerMain()
             bool isMeApost = (!isMeSpace && outChat.text.rfind("/me'", 0) == 0);
             std::string body = isMeSpace ? outChat.text.substr(4) : (isMeApost ? outChat.text.substr(3) : outChat.text);
             std::string translated, outErr;
-            bool ok = translateSingleText(cfg.apiKey, cfg.model, cfg.outgoingLang, body, true, translated, nullptr, &outErr);
+            bool ok = translateSingleText(cfg, cfg.outgoingLang, body, true, translated, nullptr, &outErr);
             if (!ok && !outErr.empty())
             {
                 std::string msg = "[ChatTranslator] Outgoing chat translation fallback (" + outErr + ")";
@@ -1486,7 +2825,7 @@ void incomingWorkerMain()
         {
             std::vector<std::pair<std::string, std::string>> results;
             std::vector<DetectedLangEntry> detectedLangs;
-            translateIncomingBatch(cfg.apiKey, cfg.model, targetLang, inBatch, results, detectedLangs);
+            translateIncomingBatch(cfg, targetLang, inBatch, results, detectedLangs);
 
             std::vector<std::pair<std::string, std::string>> langDiskEntries;
             bool anyTextChanged = false;
@@ -1547,10 +2886,10 @@ void incomingWorkerMain()
         }
         else if (hasDetect)
         {
-            if (!cfg.apiKey.empty() && !detectJob.body.empty())
+            if (isConfigReadyForTranslation(cfg) && !detectJob.body.empty())
             {
                 std::string detLang;
-                if (detectLanguageOnly(cfg.apiKey, cfg.model, detectJob.body, detLang) && !detLang.empty())
+                if (detectLanguageOnly(cfg, detectJob.body, detLang) && !detLang.empty())
                 {
                     updateDetectedLangForHistory(detectJob.chatHistory, detLang);
                     bool needSave = false;
@@ -1612,11 +2951,17 @@ enum SettingsCtrlId : int
     IDC_BTN_SAVE         = 2008,
     IDC_BTN_CLOSE        = 2009,
     IDC_MODEL_COMBO      = 2010,
+    IDC_PROVIDER_COMBO   = 2011,
+    IDC_ENDPOINT_EDIT    = 2012,
 };
 
 struct SettingsUI
 {
     HWND    hWnd            = nullptr;
+    HWND    hComboProvider  = nullptr;
+    HWND    hLblEndpoint    = nullptr;
+    HWND    hEditEndpoint   = nullptr;
+    HWND    hLblApiKey      = nullptr;
     HWND    hEditKey        = nullptr;
     HWND    hChkShowKey     = nullptr;
     HWND    hBtnTestKey     = nullptr;
@@ -1634,6 +2979,10 @@ struct SettingsUI
     HBRUSH  hBrBg           = nullptr;
     HBRUSH  hBrPanel        = nullptr;
     HBRUSH  hBrBanner       = nullptr;
+
+    std::string                                     activeProvider = "gemini";
+    std::unordered_map<std::string, ProviderDraft>  drafts;
+    bool                                            populating     = false;
 };
 
 SettingsUI* g_settingsUi = nullptr;
@@ -1780,15 +3129,118 @@ static const wchar_t* const kCommonLanguages[] = {
     L"Zulu",
 };
 
-static const wchar_t* const kModelChoices[] = {
-    L"gemini-3.5-flash-lite (Fastest - Best for Busy Chat)",
-    L"gemini-3.1-flash-lite (Ultra-Fast Lite)",
-    L"gemma-4-26b-a4b-it (Fast MoE - Natural Slang)",
-    L"gemini-3.6-flash (Balanced Speed & Phrasing)",
-    L"gemini-3.8-flash (Standard Flash)",
-    L"gemini-4-hydrogen (Gemini 4 Fast - Deep Context)",
-    L"gemini-4-neon (Gemini 4 Pro-Tier - Best Nuance)",
-};
+void snapshotCurrentProviderDraft(SettingsUI* ui)
+{
+    if (!ui) return;
+    const ProviderDef& def = findProviderDef(ui->activeProvider);
+    ProviderDraft& d = ui->drafts[def.id];
+
+    wchar_t bufEndpoint[512]{};
+    wchar_t bufKey[512]{};
+    wchar_t bufModel[192]{};
+    GetWindowTextW(ui->hEditEndpoint, bufEndpoint, 512);
+    GetWindowTextW(ui->hComboModel, bufModel, 192);
+
+    if (def.kind == ProviderKind::OpenAiCompatApi || def.kind == ProviderKind::GeminiApi)
+    {
+        d.baseUrl = trimUtf8(wideToUtf8(bufEndpoint));
+    }
+    else
+    {
+        d.cliCommand = trimUtf8(wideToUtf8(bufEndpoint));
+    }
+
+    if (def.usesApiKey)
+    {
+        GetWindowTextW(ui->hEditKey, bufKey, 512);
+        d.apiKey = trimUtf8(wideToUtf8(bufKey));
+    }
+
+    d.model = normalizeModelForProvider(def.id, wideToUtf8(bufModel));
+}
+
+void updateStatusLabelForConfig(SettingsUI* ui, const TranslatorConfig& cfg)
+{
+    if (!ui) return;
+    const ProviderDef& def = findProviderDef(cfg.provider);
+    std::string notReadyReason;
+    if (!isConfigReadyForTranslation(cfg, &notReadyReason))
+    {
+        SetWindowTextW(ui->hLblStatus, utf8ToWide(notReadyReason).c_str());
+        return;
+    }
+
+    std::string normModel = normalizeModelForProvider(def.id, cfg.model);
+    std::wstring modelTag = normModel.empty() ? L"default" : utf8ToWide(normModel);
+    std::wstring st = L"Ready (" + std::wstring(def.displayName) + L" [" + modelTag + L"]) \x2014 Out -> " +
+                      utf8ToWide(cfg.outgoingLang) + L"  |  In -> " + utf8ToWide(cfg.incomingLang);
+    SetWindowTextW(ui->hLblStatus, st.c_str());
+}
+
+void applyProviderToControls(SettingsUI* ui, const ProviderDef& def, const ProviderDraft& draft)
+{
+    if (!ui) return;
+    ui->populating = true;
+
+    SetWindowTextW(ui->hLblEndpoint, def.endpointLabel);
+    std::string endpointVal = (def.kind == ProviderKind::OpenAiCompatApi || def.kind == ProviderKind::GeminiApi)
+                                  ? draft.baseUrl
+                                  : draft.cliCommand;
+    if (endpointVal.empty() && def.kind != ProviderKind::CustomCli)
+    {
+        endpointVal = def.defaultEndpointOrCli;
+    }
+    SetWindowTextW(ui->hEditEndpoint, utf8ToWide(endpointVal).c_str());
+    SendMessageW(ui->hEditEndpoint, 0x1501 /*EM_SETCUEBANNER*/, TRUE, reinterpret_cast<LPARAM>(def.endpointCue));
+    EnableWindow(ui->hEditEndpoint, def.endpointEditable ? TRUE : FALSE);
+
+    SetWindowTextW(ui->hLblApiKey, def.apiKeyLabel);
+    EnableWindow(ui->hEditKey, def.usesApiKey ? TRUE : FALSE);
+    EnableWindow(ui->hChkShowKey, def.usesApiKey ? TRUE : FALSE);
+    if (def.usesApiKey)
+    {
+        bool show = (SendMessageW(ui->hChkShowKey, BM_GETCHECK, 0, 0) == BST_CHECKED);
+        SendMessageW(ui->hEditKey, EM_SETPASSWORDCHAR, show ? 0 : L'\x25CF', 0);
+        SetWindowTextW(ui->hEditKey, utf8ToWide(draft.apiKey).c_str());
+    }
+    else
+    {
+        SendMessageW(ui->hEditKey, EM_SETPASSWORDCHAR, 0, 0);
+        SetWindowTextW(ui->hEditKey, L"");
+    }
+    SendMessageW(ui->hEditKey, 0x1501 /*EM_SETCUEBANNER*/, TRUE, reinterpret_cast<LPARAM>(def.apiKeyCue));
+    InvalidateRect(ui->hEditKey, nullptr, TRUE);
+
+    // Populate model combo presets for this provider
+    SendMessageW(ui->hComboModel, CB_RESETCONTENT, 0, 0);
+    for (size_t i = 0; i < def.modelPresetCount; ++i)
+    {
+        SendMessageW(ui->hComboModel, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(def.modelPresets[i]));
+    }
+
+    std::string normModel = normalizeModelForProvider(def.id, draft.model);
+    std::wstring modelDisplay = utf8ToWide(normModel);
+    bool matchedPreset = false;
+    for (size_t i = 0; i < def.modelPresetCount; ++i)
+    {
+        std::string choiceId = normalizeModelForProvider(def.id, wideToUtf8(def.modelPresets[i]));
+        if (choiceId == normModel)
+        {
+            modelDisplay = def.modelPresets[i];
+            SendMessageW(ui->hComboModel, CB_SETCURSEL, static_cast<WPARAM>(i), 0);
+            matchedPreset = true;
+            break;
+        }
+    }
+    if (!matchedPreset)
+    {
+        SetWindowTextW(ui->hComboModel, modelDisplay.c_str());
+    }
+
+    ui->populating = false;
+}
+
+TranslatorConfig readSettingsControls(SettingsUI* ui);
 
 void populateSettingsControls(SettingsUI* ui)
 {
@@ -1799,7 +3251,22 @@ void populateSettingsControls(SettingsUI* ui)
         cfg = g_cfg;
     }
 
-    SetWindowTextW(ui->hEditKey, utf8ToWide(cfg.apiKey).c_str());
+    ui->populating = true;
+    ui->drafts = loadAllProviderDraftsFromDisk(cfg);
+    const ProviderDef& def = findProviderDef(cfg.provider);
+    ui->activeProvider = def.id;
+
+    int provIdx = 0;
+    for (size_t i = 0; i < kProviderCount; ++i)
+    {
+        if (std::strcmp(kProviders[i].id, def.id) == 0)
+        {
+            provIdx = static_cast<int>(i);
+            break;
+        }
+    }
+    SendMessageW(ui->hComboProvider, CB_SETCURSEL, static_cast<WPARAM>(provIdx), 0);
+
     auto setComboValue = [](HWND hCombo, const std::wstring& val)
     {
         LRESULT idx = SendMessageW(hCombo, CB_FINDSTRINGEXACT, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(val.c_str()));
@@ -1814,51 +3281,33 @@ void populateSettingsControls(SettingsUI* ui)
     };
     setComboValue(ui->hComboOutLang, utf8ToWide(cfg.outgoingLang));
     setComboValue(ui->hComboInLang,  utf8ToWide(cfg.incomingLang));
-
-    std::string normModel = normalizeModelId(cfg.model);
-    std::wstring modelDisplay = utf8ToWide(normModel);
-    for (const wchar_t* choice : kModelChoices)
-    {
-        std::string choiceId = normalizeModelId(wideToUtf8(choice));
-        if (choiceId == normModel)
-        {
-            modelDisplay = choice;
-            break;
-        }
-    }
-    SetWindowTextW(ui->hComboModel, modelDisplay.c_str());
-
     SendMessageW(ui->hChkNearbyChat, BM_SETCHECK, cfg.translateNearbyChat ? BST_CHECKED : BST_UNCHECKED, 0);
+    ui->populating = false;
 
-    if (cfg.apiKey.empty())
-    {
-        SetWindowTextW(ui->hLblStatus, L"Enter your Gemini API Key and click Save Settings.");
-    }
-    else
-    {
-        std::wstring st = L"Ready [" + utf8ToWide(normModel) + L"] \x2014 Outgoing -> " +
-                          utf8ToWide(cfg.outgoingLang) + L"  |  Incoming -> " + utf8ToWide(cfg.incomingLang);
-        SetWindowTextW(ui->hLblStatus, st.c_str());
-    }
+    applyProviderToControls(ui, def, ui->drafts[def.id]);
+    updateStatusLabelForConfig(ui, cfg);
 }
 
 TranslatorConfig readSettingsControls(SettingsUI* ui)
 {
+    snapshotCurrentProviderDraft(ui);
+    const ProviderDef& def = findProviderDef(ui->activeProvider);
+    const ProviderDraft& d = ui->drafts[def.id];
+
     TranslatorConfig cfg;
-    wchar_t bufKey[512]{};
+    cfg.provider   = def.id;
+    cfg.apiKey     = d.apiKey;
+    cfg.baseUrl    = d.baseUrl;
+    cfg.cliCommand = d.cliCommand;
+    cfg.model      = d.model;
+
     wchar_t bufOut[128]{};
     wchar_t bufIn[128]{};
-    wchar_t bufModel[192]{};
-
-    GetWindowTextW(ui->hEditKey, bufKey, 512);
     GetWindowTextW(ui->hComboOutLang, bufOut, 128);
     GetWindowTextW(ui->hComboInLang, bufIn, 128);
-    GetWindowTextW(ui->hComboModel, bufModel, 192);
 
-    cfg.apiKey              = trimUtf8(wideToUtf8(bufKey));
     cfg.outgoingLang        = trimUtf8(wideToUtf8(bufOut));
     cfg.incomingLang        = trimUtf8(wideToUtf8(bufIn));
-    cfg.model               = normalizeModelId(wideToUtf8(bufModel));
     cfg.translateNearbyChat = (SendMessageW(ui->hChkNearbyChat, BM_GETCHECK, 0, 0) == BST_CHECKED);
 
     if (cfg.outgoingLang.empty()) cfg.outgoingLang = "Spanish";
@@ -1890,52 +3339,71 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
 
             HINSTANCE hInst = GetModuleHandleW(nullptr);
             auto mkLabel = [&](const wchar_t* text, int x, int y, int w, int h, bool bold = false) {
-                HWND c = CreateWindowExW(0, L"STATIC", text, WS_CHILD | WS_VISIBLE,
+                HWND c = CreateWindowExW(0, L"STATIC", text, WS_CHILD | WS_VISIBLE | SS_NOPREFIX,
                                          x, y, w, h, hwnd, nullptr, hInst, nullptr);
                 SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(bold ? ui->hFontBold : ui->hFontReg), TRUE);
                 return c;
             };
 
             // Header Banner
-            mkLabel(L"Gemini Live Chat & IM Translator \x2014 Settings", 18, 12, 500, 22, true);
-            mkLabel(L"Auto-detects incoming languages and outputs only translated text when ON.", 18, 36, 500, 20, false);
+            mkLabel(L"AI Live Chat & IM Translator \x2014 Settings", 18, 12, 528, 22, true);
+            mkLabel(L"Switch between Gemini, Antigravity CLI, Grok CLI, OpenAI-compatible APIs, or custom CLIs.",
+                    18, 36, 528, 20, false);
 
-            // Gemini API Key
-            mkLabel(L"Gemini API Key:", 18, 72, 160, 20, true);
+            // AI Provider Selector
+            mkLabel(L"AI Translation Provider:", 18, 72, 260, 20, true);
+            ui->hComboProvider = CreateWindowExW(0, L"COMBOBOX", L"",
+                                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+                                                 18, 95, 528, 260, hwnd,
+                                                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROVIDER_COMBO)), hInst, nullptr);
+            SendMessageW(ui->hComboProvider, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
+            for (size_t i = 0; i < kProviderCount; ++i)
+            {
+                SendMessageW(ui->hComboProvider, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(kProviders[i].displayName));
+            }
+
+            // Endpoint URL / CLI Command
+            ui->hLblEndpoint = mkLabel(L"API Endpoint / CLI Command:", 18, 132, 528, 20, true);
+            ui->hEditEndpoint = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
+                                                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+                                                18, 155, 528, 26, hwnd,
+                                                reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_ENDPOINT_EDIT)), hInst, nullptr);
+            SendMessageW(ui->hEditEndpoint, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
+
+            // API Key + Test Provider
+            ui->hLblApiKey = mkLabel(L"API Key:", 18, 192, 414, 20, true);
             ui->hEditKey = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
                                            WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_PASSWORD,
-                                           18, 96, 390, 26, hwnd,
+                                           18, 215, 414, 26, hwnd,
                                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_API_KEY_EDIT)), hInst, nullptr);
             SendMessageW(ui->hEditKey, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
-            SendMessageW(ui->hEditKey, 0x1501 /*EM_SETCUEBANNER*/, TRUE,
-                         reinterpret_cast<LPARAM>(L"Paste your Google Gemini API key (AIza...)"));
 
-            ui->hBtnTestKey = CreateWindowExW(0, L"BUTTON", L"Test API Key",
+            ui->hBtnTestKey = CreateWindowExW(0, L"BUTTON", L"Test Provider",
                                               WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                                              418, 95, 104, 28, hwnd,
+                                              442, 214, 104, 28, hwnd,
                                               reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_TEST_KEY)), hInst, nullptr);
             SendMessageW(ui->hBtnTestKey, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
 
             ui->hChkShowKey = CreateWindowExW(0, L"BUTTON", L"Show API Key characters",
                                               WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-                                              18, 128, 220, 22, hwnd,
+                                              18, 247, 220, 22, hwnd,
                                               reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHK_SHOW_KEY)), hInst, nullptr);
             SendMessageW(ui->hChkShowKey, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
 
             // Outgoing Language
-            mkLabel(L"Outgoing Language (Translate your sent IMs/chat into):", 18, 160, 420, 20, true);
+            mkLabel(L"Outgoing Language (Translate your sent IMs/chat into):", 18, 278, 460, 20, true);
             ui->hComboOutLang = CreateWindowExW(0, L"COMBOBOX", L"",
                                                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL,
-                                                18, 184, 320, 320, hwnd,
+                                                18, 301, 340, 320, hwnd,
                                                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_OUT_LANG_COMBO)), hInst, nullptr);
             SendMessageW(ui->hComboOutLang, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
             SendMessageW(ui->hComboOutLang, 0x1701 /*CB_SETMINVISIBLE*/, 16, 0);
 
             // Incoming Language
-            mkLabel(L"Incoming Language (Auto-detect incoming -> Translate into):", 18, 222, 450, 20, true);
+            mkLabel(L"Incoming Language (Auto-detect incoming -> Translate into):", 18, 338, 460, 20, true);
             ui->hComboInLang = CreateWindowExW(0, L"COMBOBOX", L"",
                                                WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL,
-                                               18, 246, 320, 320, hwnd,
+                                               18, 361, 340, 320, hwnd,
                                                reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_IN_LANG_COMBO)), hInst, nullptr);
             SendMessageW(ui->hComboInLang, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
             SendMessageW(ui->hComboInLang, 0x1701 /*CB_SETMINVISIBLE*/, 16, 0);
@@ -1947,44 +3415,40 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             }
 
             // Translation Model
-            mkLabel(L"Translation Model (Speed vs. Nuance):", 18, 284, 450, 20, true);
+            mkLabel(L"Translation Model (Preset or custom ID; CLI default if blank):", 18, 398, 480, 20, true);
             ui->hComboModel = CreateWindowExW(0, L"COMBOBOX", L"",
                                               WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL,
-                                              18, 308, 504, 260, hwnd,
+                                              18, 421, 528, 260, hwnd,
                                               reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_MODEL_COMBO)), hInst, nullptr);
             SendMessageW(ui->hComboModel, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
             SendMessageW(ui->hComboModel, CB_LIMITTEXT, 190, 0);
-            for (const wchar_t* choice : kModelChoices)
-            {
-                SendMessageW(ui->hComboModel, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(choice));
-            }
 
             // Options & Cache
             ui->hChkNearbyChat = CreateWindowExW(0, L"BUTTON", L"Also translate outgoing Nearby Chat messages (Channel 0)",
                                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-                                                 18, 346, 450, 22, hwnd,
+                                                 18, 460, 460, 22, hwnd,
                                                  reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_CHK_NEARBY_CHAT)), hInst, nullptr);
             SendMessageW(ui->hChkNearbyChat, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
 
             // Status Line
-            ui->hLblStatus = mkLabel(L"Ready.", 18, 378, 504, 38, false);
+            ui->hLblStatus = mkLabel(L"Ready.", 18, 488, 528, 42, false);
 
             // Bottom Action Buttons
             ui->hBtnClearCache = CreateWindowExW(0, L"BUTTON", L"Clear Translation Cache",
                                                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                                                 18, 428, 175, 32, hwnd,
+                                                 18, 538, 175, 32, hwnd,
                                                  reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_CLEAR_CACHE)), hInst, nullptr);
             SendMessageW(ui->hBtnClearCache, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
 
             ui->hBtnSave = CreateWindowExW(0, L"BUTTON", L"Save Settings",
                                            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-                                           284, 428, 125, 32, hwnd,
+                                           308, 538, 125, 32, hwnd,
                                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_SAVE)), hInst, nullptr);
             SendMessageW(ui->hBtnSave, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontBold), TRUE);
 
             ui->hBtnClose = CreateWindowExW(0, L"BUTTON", L"Close",
                                             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                                            418, 428, 104, 32, hwnd,
+                                            442, 538, 104, 32, hwnd,
                                             reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_CLOSE)), hInst, nullptr);
             SendMessageW(ui->hBtnClose, WM_SETFONT, reinterpret_cast<WPARAM>(ui->hFontReg), TRUE);
 
@@ -2026,6 +3490,20 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             int id   = LOWORD(wParam);
             int code = HIWORD(wParam);
 
+            if (id == IDC_PROVIDER_COMBO && code == CBN_SELCHANGE && !ui->populating)
+            {
+                snapshotCurrentProviderDraft(ui);
+                LRESULT sel = SendMessageW(ui->hComboProvider, CB_GETCURSEL, 0, 0);
+                if (sel >= 0 && static_cast<size_t>(sel) < kProviderCount)
+                {
+                    const ProviderDef& newDef = kProviders[sel];
+                    ui->activeProvider = newDef.id;
+                    applyProviderToControls(ui, newDef, ui->drafts[newDef.id]);
+                    TranslatorConfig preview = readSettingsControls(ui);
+                    updateStatusLabelForConfig(ui, preview);
+                }
+                return 0;
+            }
             if (id == IDC_CHK_SHOW_KEY && code == BN_CLICKED)
             {
                 bool show = (SendMessageW(ui->hChkShowKey, BM_GETCHECK, 0, 0) == BST_CHECKED);
@@ -2036,30 +3514,36 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             if (id == IDC_BTN_TEST_KEY && code == BN_CLICKED)
             {
                 TranslatorConfig tmp = readSettingsControls(ui);
-                if (tmp.apiKey.empty())
+                std::string notReady;
+                if (!isConfigReadyForTranslation(tmp, &notReady))
                 {
-                    SetWindowTextW(ui->hLblStatus, L"Please paste your Gemini API key first.");
+                    SetWindowTextW(ui->hLblStatus, utf8ToWide(notReady).c_str());
                     return 0;
                 }
+                const ProviderDef& def = findProviderDef(tmp.provider);
                 EnableWindow(ui->hBtnTestKey, FALSE);
-                std::wstring testingLbl = L"Testing " + utf8ToWide(tmp.model) + L"...";
+                EnableWindow(ui->hComboProvider, FALSE);
+                std::string normMod = normalizeModelForProvider(def.id, tmp.model);
+                std::wstring testingLbl = L"Testing " + std::wstring(def.displayName) +
+                                          (normMod.empty() ? L"" : (L" [" + utf8ToWide(normMod) + L"]")) + L"...";
                 SetWindowTextW(ui->hLblStatus, testingLbl.c_str());
 
-                std::thread([hwnd, tmp]() {
+                std::thread([hwnd, tmp, defDisplay = std::wstring(def.displayName)]() {
                     std::string out, modelUsed, err;
                     ULONGLONG t0 = GetTickCount64();
                     bool ok = translateSingleText(
-                        tmp.apiKey, tmp.model, tmp.outgoingLang, "Good morning my friend!", true, out, &modelUsed, &err, true);
+                        tmp, tmp.outgoingLang, "Good morning my friend!", true, out, &modelUsed, &err, true);
                     ULONGLONG elapsedMs = GetTickCount64() - t0;
                     std::wstring msgText;
                     if (ok)
                     {
-                        msgText = L"Success (" + utf8ToWide(modelUsed) + L", " + std::to_wstring(elapsedMs) +
-                                  L" ms): \"Good morning my friend!\" -> \"" + utf8ToWide(out) + L"\"";
+                        msgText = L"Success (" + defDisplay + L" / " + utf8ToWide(modelUsed) + L", " +
+                                  std::to_wstring(elapsedMs) + L" ms): \"Good morning my friend!\" -> \"" +
+                                  utf8ToWide(out) + L"\"";
                     }
                     else
                     {
-                        msgText = L"API Error: " + utf8ToWide(err);
+                        msgText = defDisplay + L" Error: " + utf8ToWide(err);
                     }
                     {
                         std::lock_guard<std::mutex> lk(g_testStatusMutex);
@@ -2086,7 +3570,7 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     langChanged = (g_cfg.incomingLang != newCfg.incomingLang);
                     g_cfg = newCfg;
                 }
-                saveConfigToDisk(newCfg);
+                saveConfigToDisk(newCfg, &ui->drafts);
                 if (langChanged)
                 {
                     std::lock_guard<std::mutex> lk(g_cacheMutex);
@@ -2109,6 +3593,7 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         case WM_XL8_UI_TEST_DONE:
         {
             EnableWindow(ui->hBtnTestKey, TRUE);
+            EnableWindow(ui->hComboProvider, TRUE);
             std::wstring msgText;
             {
                 std::lock_guard<std::mutex> lk(g_testStatusMutex);
@@ -2123,7 +3608,19 @@ LRESULT CALLBACK SettingsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             populateSettingsControls(ui);
             ShowWindow(hwnd, SW_SHOWNORMAL);
             SetForegroundWindow(hwnd);
-            SetFocus(ui->hEditKey);
+            const ProviderDef& def = findProviderDef(ui->activeProvider);
+            if (def.usesApiKey)
+            {
+                SetFocus(ui->hEditKey);
+            }
+            else if (def.endpointEditable)
+            {
+                SetFocus(ui->hEditEndpoint);
+            }
+            else
+            {
+                SetFocus(ui->hComboProvider);
+            }
             return 0;
         }
 
@@ -2169,13 +3666,17 @@ void settingsUiThreadMain()
     wc.lpszClassName = L"SlipstreamGeminiTranslateSettingsWnd";
     RegisterClassExW(&wc);
 
-    int winW = 555, winH = 515;
+    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    RECT rc{0, 0, 564, 584};
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    int winW = rc.right - rc.left;
+    int winH = rc.bottom - rc.top;
     int posX = (GetSystemMetrics(SM_CXSCREEN) - winW) / 2;
     int posY = (GetSystemMetrics(SM_CYSCREEN) - winH) / 2;
 
     HWND hwnd = CreateWindowExW(
-        0, wc.lpszClassName, L"Slipstream \x2014 Gemini Translation Settings",
-        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+        0, wc.lpszClassName, L"Slipstream \x2014 AI Translation Settings",
+        style,
         posX, posY, winW, winH,
         nullptr, nullptr, hInst, nullptr);
 
@@ -2584,17 +4085,17 @@ void __fastcall Hook_LLChatHistory_appendMessage(void* self, void* chat, const v
         return;
     }
 
-    std::string apiKey, incomingLang;
+    TranslatorConfig cfgCopy;
     {
         std::lock_guard<std::mutex> lk(g_cfgMutex);
-        apiKey       = g_cfg.apiKey;
-        incomingLang = g_cfg.incomingLang;
+        cfgCopy = g_cfg;
     }
-    if (apiKey.empty())
+    if (!isConfigReadyForTranslation(cfgCopy))
     {
         g_origAppendMessage(self, chat, args, styleParams);
         return;
     }
+    std::string incomingLang = cfgCopy.incomingLang;
 
     std::string cacheKey = incomingLang + "\n" + body;
     std::string translatedBody;
@@ -2694,12 +4195,12 @@ void __fastcall Hook_OnIMSessionMenuItemClicked(void* self, const void* userdata
         {
             // Per-conversation toggle: flip translation state for this LLFloaterIMSessionTab instance
             bool enabled = toggleTabTranslateState(self);
-            bool missingKey = false;
+            bool ready = false;
             {
                 std::lock_guard<std::mutex> lk(g_cfgMutex);
-                missingKey = g_cfg.apiKey.empty();
+                ready = isConfigReadyForTranslation(g_cfg);
             }
-            if (enabled && missingKey)
+            if (enabled && !ready)
             {
                 openTranslatorSettingsDialog();
             }
@@ -2715,16 +4216,16 @@ void __fastcall Hook_OnIMSessionMenuItemClicked(void* self, const void* userdata
             void* chatHist = nullptr;
             std::string needsDetectBody;
             bool matchOn = toggleTabLangMatchState(self, chatHist, needsDetectBody);
-            bool hasKey = false;
+            bool ready = false;
             {
                 std::lock_guard<std::mutex> lk(g_cfgMutex);
-                hasKey = !g_cfg.apiKey.empty();
+                ready = isConfigReadyForTranslation(g_cfg);
             }
-            if (matchOn && !hasKey)
+            if (matchOn && !ready)
             {
                 openTranslatorSettingsDialog();
             }
-            else if (matchOn && hasKey && chatHist && !needsDetectBody.empty())
+            else if (matchOn && ready && chatHist && !needsDetectBody.empty())
             {
                 // Proactively detect the language of the latest incoming message right away
                 ensureIncomingWorkers();
@@ -2770,12 +4271,12 @@ void __fastcall Hook_LLFloaterIMSession_sendMsg(void* self, const MsvcStdString*
         return;
     }
 
-    bool hasKey = false;
+    bool ready = false;
     {
         std::lock_guard<std::mutex> lk(g_cfgMutex);
-        hasKey = !g_cfg.apiKey.empty();
+        ready = isConfigReadyForTranslation(g_cfg);
     }
-    if (!hasKey)
+    if (!ready)
     {
         openTranslatorSettingsDialog();
         g_origIMSessionSendMsg(self, msg);
@@ -2808,14 +4309,14 @@ void __fastcall Hook_SendChatFromViewer(const MsvcStdString* utf8text, int type,
         return;
     }
 
-    bool hasKey         = false;
+    bool ready          = false;
     bool allowNearbyOut = true;
     {
         std::lock_guard<std::mutex> lk(g_cfgMutex);
-        hasKey         = !g_cfg.apiKey.empty();
+        ready          = isConfigReadyForTranslation(g_cfg);
         allowNearbyOut = g_cfg.translateNearbyChat;
     }
-    if (!hasKey || !allowNearbyOut)
+    if (!ready || !allowNearbyOut)
     {
         g_origSendChatFromViewer(utf8text, type, animate, defaultChannel);
         return;
@@ -2980,7 +4481,7 @@ void initChatTranslator(LogFn logFn)
         loadCacheFromDisk();
         bool ok = resolveAndHookChatTranslatorSEH();
         xl8Log(ok ? 2 /*INFO*/ : 1 /*WARN*/,
-               ok ? "[ChatTranslator] Hooked Gemini Live IM & Chat Translator (Translate On/Off + Model Selector ready)"
+               ok ? "[ChatTranslator] Hooked Multi-Provider AI Live IM & Chat Translator (Gemini, Antigravity CLI, Grok CLI, OpenAI-compat, Custom CLI)"
                   : "[ChatTranslator] Warning: failed to hook one or more IM/Chat translation targets");
     });
 }
